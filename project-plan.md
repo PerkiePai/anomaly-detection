@@ -182,7 +182,7 @@ class Method:
 ```
 
 ```
-src/data.py          # load a category, Train / Val / Test split
+src/data.py          # C & D: load a category, Train / Val / Test split
 src/evaluate.py      # D: maps -> Image AUROC, Pixel AUROC, F1, confusion matrix
 src/preprocess.py    # A: illumination flattening, CLAHE, noise + denoise
 src/postprocess.py   # B: morphology clean-up
