@@ -217,6 +217,7 @@ dependencies = [
     { name = "pywavelets" },
     { name = "scikit-image" },
     { name = "scikit-learn" },
+    { name = "tqdm" },
 ]
 
 [package.optional-dependencies]
@@ -237,6 +238,7 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "torch", marker = "extra == 'dl'", specifier = ">=2.15.0" },
     { name = "torchvision", marker = "extra == 'dl'", specifier = ">=0.29.2" },
+    { name = "tqdm", specifier = ">=4.70.1" },
 ]
 provides-extras = ["dl"]
 

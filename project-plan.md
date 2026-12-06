@@ -192,8 +192,8 @@ src/preprocess.py    # A: illumination flattening, CLAHE, noise + denoise
 src/postprocess.py   # B: morphology clean-up
 src/methods/         # one file per method, owned by its author
     baseline.py  fft.py  wavelet.py  tile.py  polar.py  template.py  patchcore.py
-run.py               # python run.py --method fft --category grid
-results/<method>/<category>/   # saved maps, kept out of git
+run.py               # python run.py: asks classical or + deep learning, then which categories
+results/<step>/<category>/     # metrics.json + maps.npz, kept out of git
 ```
 
 ## 7. Related Work

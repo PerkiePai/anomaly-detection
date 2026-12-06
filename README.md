@@ -19,4 +19,4 @@ MV-tec dataset
    ```bash
    uv run python scripts/setup_mvtec_ad.py --tier 1
    ```
-4. Run code with `uv run`, e.g. `uv run python run.py --method fft --category grid`
+4. Run the experiment: `uv run python run.py` (it asks: classical or classical + deep learning, then which categories)

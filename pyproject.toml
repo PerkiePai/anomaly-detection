@@ -9,6 +9,7 @@ dependencies = [
     "pywavelets>=1.10.0",
     "scikit-image>=0.26.0",
     "scikit-learn>=1.9.1",
+    "tqdm>=4.70.1",
 ]
 
 [project.optional-dependencies]

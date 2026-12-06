@@ -1,15 +1,20 @@
-"""Run the whole experiment: python run.py
+"""Run the experiment: python run.py
 
-For every category and every step (project-plan.md Section 4):
-    fit on good Train images -> score Val and Test -> evaluate -> save -> print the result table.
-Saves results/<step>/<category>/metrics.json and maps.npz (git ignores results/).
-A method whose file is still empty is skipped and listed at the end.
+It asks 2 things: classical only (Baseline, +1, +2) or classical + deep learning (adds +3 PatchCore),
+then which categories to run (space-separated numbers; Enter = all).
+For each chosen category and step (project-plan.md Section 4):
+    fit on good Train images -> score Val and Test -> evaluate -> save.
+Each category has its own progress bar, then its results are printed together.
+Saves results/<step>/<category>/metrics.json and maps.npz (git ignores results/);
+the confusion matrix is inside metrics.json, so plots can be made without re-running.
+A method whose file is still empty shows as "skipped".
 """
 import importlib
 import json
 from pathlib import Path
 
 import numpy as np
+from tqdm import tqdm
 
 from src.data import load_split
 from src.evaluate import evaluate
@@ -35,6 +40,9 @@ STEPS = {
 }
 
 
+LABELS = {"baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific", "patchcore": "+3 patchcore"}
+
+
 def build(step, category):
     """The method for one step and category, or None if its file has no such class yet."""
     module, name, kwargs = STEPS[step](category)
@@ -42,22 +50,29 @@ def build(step, category):
     return cls(**kwargs) if cls else None
 
 
-def score_split(method, category, split):
-    maps, labels, masks = [], [], []
-    for img, label, mask in load_split(category, split):
-        maps.append(method.score(img))
-        labels.append(label)
-        masks.append(mask)
-    return np.array(maps, np.float32), np.array(labels), np.array(masks)
+def load_category(category):
+    """Read a category's images once; every step reuses them (PNG decoding is the slow part)."""
+    train = [img for img, _, _ in load_split(category, "train")]
+    val = list(load_split(category, "val"))
+    test = list(load_split(category, "test"))
+    return train, val, test
 
 
-def run_one(step, category):
+def score_split(method, samples):
+    maps = np.array([method.score(img) for img, _, _ in samples], np.float32)
+    labels = np.array([label for _, label, _ in samples])
+    masks = np.array([mask for _, _, mask in samples])
+    return maps, labels, masks
+
+
+def run_one(step, category, data):
     method = build(step, category)
     if method is None:
         return None
-    method.fit([img for img, _, _ in load_split(category, "train")])
-    val_maps, val_labels, _ = score_split(method, category, "val")
-    test_maps, test_labels, test_masks = score_split(method, category, "test")
+    train, val, test = data
+    method.fit(train)
+    val_maps, val_labels, _ = score_split(method, val)
+    test_maps, test_labels, test_masks = score_split(method, test)
     result = evaluate(val_maps, val_labels, test_maps, test_labels, test_masks)
 
     out = RESULTS / step / category
@@ -71,31 +86,59 @@ def run_one(step, category):
     return result
 
 
-def print_table(results):
-    steps = list(STEPS)
-    print(f"\n{'category':<12}" + "".join(f"{s:>20}" for s in steps))
-    print(f"{'':<12}" + f"{'img / pix / F1':>20}" * len(steps))
-    for c in CATEGORIES:
-        row = f"{c:<12}"
-        for s in steps:
-            r = results.get((s, c))
-            row += f"{'-':>20}" if r is None else f"{r['image_auroc']:>8.3f}/{r['pixel_auroc']:.3f}/{r['f1']:.2f}"
-        print(row)
+def format_line(step, result):
+    if result is None:
+        return f"  {LABELS[step]:<14}skipped (method not written yet)"
+    return (f"  {LABELS[step]:<14}img AUROC {result['image_auroc']:.3f}   "
+            f"pix AUROC {result['pixel_auroc']:.3f}   F1 {result['f1']:.2f}")
+
+
+def ask_mode():
+    print("Method [default = 1]\n  1  classical (Baseline, +1, +2)\n  2  classical + deep learning (adds +3 PatchCore)")
+    while True:
+        text = _input("input: ") or "1"
+        if text in ("1", "2"):
+            return list(STEPS) if text == "2" else [s for s in STEPS if s != "patchcore"]
+        print("  Type 1 or 2")
+
+
+def ask_categories():
+    print("\nCategory [default = all]")
+    for i, c in enumerate(CATEGORIES, 1):
+        print(f"  {i}  {c}" + ("   (Tier 1)" if i <= 4 else ""))
+    print("example: 1 3 5")
+    while True:
+        text = _input("input: ")
+        if not text:
+            return list(CATEGORIES)
+        if all(t.isdigit() and 1 <= int(t) <= len(CATEGORIES) for t in text.split()):
+            return [(CATEGORIES[i - 1], i) for i in sorted({int(t) for t in text.split()})]
+        print(f"  Type numbers from 1 to {len(CATEGORIES)}, e.g. 1 3 5")
+
+
+def _input(prompt):
+    try:
+        return input(prompt).strip()
+    except EOFError:  # no keyboard (piped input): take the default
+        return ""
 
 
 def main():
-    results, skipped = {}, []
-    for category in CATEGORIES:
-        for step in STEPS:
-            print(f"{step} / {category} ...", flush=True)
-            result = run_one(step, category)
-            if result is None:
-                skipped.append((step, category))
-            else:
-                results[(step, category)] = result
-    print_table(results)
-    if skipped:
-        print("\nskipped (method not written yet):", ", ".join(f"{s}/{c}" for s, c in skipped))
+    steps = ask_mode()
+    categories = ask_categories()
+
+    for category,i in categories:
+        print("====================================")
+        print(f"Preparing {category}...")
+        data = load_category(category)
+        lines = [category.upper() + f" {i}"]
+        with tqdm(total=len(steps), bar_format="{desc} {percentage:3.0f}%|{bar:20}| {n_fmt}/{total_fmt}") as bar:
+            for step in steps:
+                bar.set_description(f"{category:<10} {step:<10}")
+                lines.append(format_line(step, run_one(step, category, data)))
+                bar.update()
+            bar.set_description(f"{category:<10} {'':<10}")
+        print("\n".join(lines))
 
 
 if __name__ == "__main__":
