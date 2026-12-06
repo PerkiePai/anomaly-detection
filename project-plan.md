@@ -25,6 +25,8 @@ fixed pose). Deep learning serves as a reference point, not the focus.
 
 **MVTec AD** · 15 categories, 5,354 high-resolution images · License: CC BY-NC-SA 4.0
 
+Dataset source: [Bergmann et al., CVPR 2019](https://openaccess.thecvf.com/content_CVPR_2019/html/Bergmann_MVTec_AD_--_A_Comprehensive_Real-World_Dataset_for_Unsupervised_Anomaly_Detection_CVPR_2019_paper.html).
+
 | Split | Content | Used for |
 |---|---|---|
 | Train | Good images only | Templates, texture statistics, PatchCore memory bank |
@@ -50,6 +52,8 @@ MVTec AD has no validation set, so we carve one from its test set.
 
 **Dataset slide checklist:** image count per split per category · defect types per category · sample grid
 (good / defect / mask) · class distribution chart.
+
+See the [dataset setup and shared split guide](DATASET_SETUP.md) for the download commands and a Python example.
 
 ## 3. Process
 
@@ -82,7 +86,7 @@ Deep learning reference (every category):  PatchCore
 | Wavelet subbands | Split image into horizontal / vertical / diagonal detail. Grain lives in one band; energy in the others = defect. |
 | Polar transform | Unwrap the round bottle into a strip, so rotation becomes a shift and template matching works. |
 | Golden template | Pixel-wise median of aligned good images. Defect = \|test − template\|. |
-| PatchCore (reference) | Pretrained CNN features per patch → memory bank of good patches. Score = distance to nearest neighbour. |
+| PatchCore (reference) | Pretrained CNN features per patch → memory bank of good patches. Score = distance to nearest neighbour. [Roth et al., CVPR 2022](https://openaccess.thecvf.com/content/CVPR2022/html/Roth_Towards_Total_Recall_in_Industrial_Anomaly_Detection_CVPR_2022_paper.html) |
 
 **Design choices (starting values, tuned on Val)**
 
@@ -140,12 +144,12 @@ to score low there.
 
 | Member | Owns | Paper |
 |---|---|---|
-| A | FFT pipelines (1–3) + preprocessing (flattening, CLAHE) | Tsai & Hsieh 1999 |
-| B | Wavelet (4–5) + Tile pipeline (6) + morphology | Tsai & Hsiao 2001 |
-| C | Data download + Val/Test split + polar transform + golden template (7–8) | Jing, Chen & Li 2015 |
-| D | Shared evaluation + naive baseline + PatchCore + noise study + result table | Roth et al. 2022 |
+| A | FFT pipelines (1–3) + preprocessing (flattening, CLAHE) | Yue et al. (2024) |
+| B | Wavelet (4–5) + Tile pipeline (6) + morphology | Saleh et al. (2024) |
+| C | Data download + Val/Test split + polar transform + golden template (7–8) | Wu et al. (2024) |
+| D | Shared evaluation + naive baseline + PatchCore + noise study + result table | Jiang et al. (2024) |
 
-Everyone reads Bergmann et al. 2019 (the dataset paper).
+Everyone reviews Matsui & Kawamura (2026) as the shared paper on classical inspection of MVTec AD Wood and Tile.
 
 **Tiers** (cost comes from distinct techniques, not categories)
 
@@ -194,14 +198,15 @@ results/<method>/<category>/   # saved maps, kept out of git
 
 ## 7. Related Work
 
-| # | Paper | What it does | Strength | Limitation | Our use |
+| # | Paper | Method and evidence | Limitation | Connection to our project | Source |
 |---|---|---|---|---|---|
-| 1 | Bergmann, Fauser, Sattlegger & Steger, *MVTec AD — A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection*, CVPR 2019, pp. 9592–9600 · [PDF](https://openaccess.thecvf.com/content_CVPR_2019/papers/Bergmann_MVTec_AD_--_A_Comprehensive_Real-World_Dataset_for_Unsupervised_Anomaly_CVPR_2019_paper.pdf) | Industrial dataset: train on good only, test with pixel masks | Real products, standard benchmark | Controlled lab lighting and pose | Dataset + metrics |
-| 2 | Tsai & Hsieh, *Automated surface inspection for directional textures*, Image and Vision Computing 18(1), 1999, pp. 49–62 · [DOI](https://doi.org/10.1016/S0262-8856(99)00009-8) | Finds high-energy frequency lines (1-D Hough), zeroes them, inverse FFT; defects remain | Global, no training, fast | Needs line / periodic texture | FFT for 1–3 |
-| 3 | Tsai & Hsiao, *Automatic surface inspection using wavelet reconstruction*, Pattern Recognition 34(6), 2001 · [DOI](https://doi.org/10.1016/S0031-3203(00)00071-6) | Rebuilds image from chosen wavelet subbands to remove texture, then threshold | Multiresolution; tested on wood, leather, textiles | Band and level choice is manual | Wavelet for 4–5 |
-| 4 | Jing, Chen & Li, *Automatic Defect Detection of Patterned Fabric via Combining the Optimal Gabor Filter and Golden Image Subtraction*, J. Fiber Bioengineering & Informatics 8(2), 2015, pp. 229–239 · [Link](https://www.global-sci.com/JFBI/article/view/15636) | Gabor filter (tuned by genetic algorithm) + subtract a golden reference image | Simple; 96.3% detection rate | Needs alignment; small test set (180 images) | Template for 7–8 |
-| 5 | Roth et al., *Towards Total Recall in Industrial Anomaly Detection* (PatchCore), CVPR 2022 · [PDF](https://arxiv.org/pdf/2106.08265) | Pretrained patch features + memory bank + nearest-neighbour score | Up to 99.6% image AUROC on MVTec AD, no training | Needs a pretrained CNN, GPU helps; hard to explain | Deep learning reference |
+| 1 | Yue et al., *Enhanced Scratch Detection for Textured Materials Based on Optimized Photometric Stereo Vision and Fast Fourier Transform–Gabor Filtering*, Applied Sciences (2024) | Estimates the texture background with FFT-based Gabor filtering, subtracts it, and thresholds the residual. Examples include fabric, leather, and wood. | Uses images from eight lighting angles and focuses on scratches. | Motivates suppressing background texture before scoring defects. Our Grid, Carpet, and Zipper pipelines test FFT notch filters on single images. | [DOI](https://doi.org/10.3390/app14177812) |
+| 2 | Saleh et al., *Textile Inspection Based on À trous Wavelet Transform*, Wireless Personal Communications (2024) | Uses à trous wavelet subbands and row/column energy thresholds to highlight textile defects. Evaluates on three datasets, including DAGM dataset 4. | Evaluates textile and benchmark textures. The publisher provides a public abstract and figures, with full text through subscription. | Motivates multiscale subband energy for Wood and Leather. Our experiment tests directional detail bands with Haar/db4 and pixel-level scores. | [DOI](https://doi.org/10.1007/s11277-024-10958-y) |
+| 3 | Wu et al., *An Improvement Method for Improving the Surface Defect Detection of Industrial Products Based on Contour Matching Algorithms*, Sensors (2024) | Uses a three-level image pyramid to match contours and estimate object position and angle. Tests bottle caps and other parts under different lighting conditions. | Evaluates contour matching on its own samples, with matching accuracy, precision, and recall. | Motivates alignment before comparing a Bottle or Transistor image with a normal reference. We test polar unwrapping and pixel-wise template subtraction. | [DOI](https://doi.org/10.3390/s24123932) |
+| 4 | Jiang et al., *FR-PatchCore: An Industrial Anomaly Detection Method for Improving Generalization*, Sensors (2024) | Extends PatchCore with learned feature alignment. Table 1 includes both standard PatchCore and FR-PatchCore on MVTec AD, with image and pixel AUROC. | The extension adds training and scores slightly below the paper's PatchCore baseline on some categories, including Bottle and Leather. | Helps discuss how pose variation affects the PatchCore reference and compare its failure cases with template-based methods. | [DOI](https://doi.org/10.3390/s24051368) |
+| 5 | Matsui & Kawamura, *A multi-filter and luminance-based framework for automated surface defect detection in industrial textured materials*, The International Journal of Advanced Manufacturing Technology (2026) | Combines colour, brightness, and local contrast cues. Reports an image-level AUC of 1.000 for both Wood and Tile on the authors' splits. | Uses labelled defects to select parameters and thresholds, and evaluates image-level classification. | Tests material-specific classical processing on two of our categories. Useful for discussing colour-only defects, threshold calibration, and the difference between classifying an image and locating a defect. | [DOI](https://doi.org/10.1007/s00170-026-18688-0) |
 
-**Gap.** Classical papers each test one technique on their own data; deep learning papers report on MVTec AD
-but skip classical baselines. This project compares structure-matched classical techniques with PatchCore
-side by side, on the same benchmark and metrics.
+**Project question.** Matsui & Kawamura show how material-specific rules can classify Wood and Tile.
+We test how far that design principle extends across periodic textures, other textured surfaces, and
+objects with stable geometry. We fit each classical method on good images, tune on validation data,
+and compare with standard PatchCore on the same held-out images using image AUROC, pixel AUROC, and F1.
