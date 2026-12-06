@@ -24,7 +24,3 @@ class MeanDiff:
         if g.shape != self.mean.shape:
             raise ValueError(f"image is {g.shape}, fit was on {self.mean.shape}")
         return np.abs(g - self.mean).astype(np.float32)
-
-def for_category(category, **params):
-    """The baseline is the same for every category."""
-    return MeanDiff(**params)

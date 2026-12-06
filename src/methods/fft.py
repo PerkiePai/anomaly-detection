@@ -109,12 +109,3 @@ class FFT1D:
         else:
             f[:, self.notch] = 0
         return _residual(np.fft.ifft(f, axis=self.axis).real)
-
-
-def for_category(category, **params):
-    """The FFT method for a category, with the plan's starting values unless overridden."""
-    if category in ("grid", "carpet"):
-        return FFTNotch(**params)
-    if category == "zipper":
-        return FFT1D(**params)
-    raise ValueError(f"FFT is not used for {category!r}; it covers grid, carpet, zipper")
