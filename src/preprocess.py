@@ -32,3 +32,13 @@ def clahe(img, clip_limit=2.0, tiles=8):
     img8 = (np.clip(img, 0, 1) * 255).astype(np.uint8)
     out = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(tiles, tiles)).apply(img8)
     return out.astype(np.float32) / 255
+
+
+def clahe_color(img, clip_limit=2.0, tiles=8):
+    """CLAHE on the lightness channel only, so colours are kept (for PatchCore, golden template).
+
+    Input: RGB uint8. Output: RGB uint8.
+    """
+    lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
+    lab[..., 0] = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(tiles, tiles)).apply(lab[..., 0])
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
