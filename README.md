@@ -10,13 +10,14 @@ MV-tec dataset
    # Windows (PowerShell)
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
-2. Install the packages (uv also downloads Python 3.12 if you don't have it)
+2. Install the packages + load dataset (details: [DATASET_SETUP.md](DATASET_SETUP.md))
    ```bash
    uv sync                
-   uv sync --extra dl     # [OPTIONAL] required for PatchCore
+   uv run python scripts/setup_mvtec_ad.py
    ```
-3. Download the dataset (details: [DATASET_SETUP.md](DATASET_SETUP.md))
+3. Download PatchCore model + weights
    ```bash
-   uv run python scripts/setup_mvtec_ad.py --tier 1
+   uv sync --extra dl     # install torch++ (take a moment)
+   uv run python scripts/download_backbone.py
    ```
 4. Run the experiment: `uv run python run.py` (it asks: classical or classical + deep learning, then which categories)
