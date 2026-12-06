@@ -110,7 +110,7 @@ def ask_categories():
     while True:
         text = _input("input: ")
         if not text:
-            return list(CATEGORIES)
+            return [(c, i) for i, c in enumerate(CATEGORIES, 1)]
         if all(t.isdigit() and 1 <= int(t) <= len(CATEGORIES) for t in text.split()):
             return [(CATEGORIES[i - 1], i) for i in sorted({int(t) for t in text.split()})]
         print(f"  Type numbers from 1 to {len(CATEGORIES)}, e.g. 1 3 5")
