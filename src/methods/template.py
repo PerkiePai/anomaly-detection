@@ -34,6 +34,13 @@ def _translation(dx: float, dy: float) -> NDArray[np.float32]:
 class GoldenTemplate:
     """Fit on normal RGB images and score residuals in the input image frame."""
 
+    # Selected on the Transistor validation split.
+    evaluation_options = {
+        "top_k": 17_751,
+        "min_recall": 0.80,
+        "minimize_false_positives": True,
+    }
+
     def __init__(
         self,
         *,

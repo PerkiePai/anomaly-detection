@@ -5,7 +5,6 @@ then which categories to run (space-separated numbers; Enter = all).
 For each chosen category and step (project-plan.md Section 4):
     fit on good Train images -> score Val and Test -> evaluate -> save.
 Each category has its own progress bar, then its results are printed together.
-Transistor's specific step minimizes false positives at 80% or higher Val recall.
 Saves results/<step>/<category>/metrics.json and maps.npz (git ignores results/);
 the confusion matrix is inside metrics.json, so plots can be made without re-running.
 A method whose file is still empty shows as "skipped".
@@ -38,10 +37,6 @@ STEPS = {
     "preprocess": lambda c: ("baseline", "MeanDiff", {"preprocess": True}),
     "specific":   lambda c: (*SPECIFIC[c], {}),
     "patchcore":  lambda c: ("patchcore", "PatchCore", {}),
-}
-
-EVALUATION_OPTIONS = {
-    ("specific", "transistor"): {"min_recall": 0.80, "minimize_false_positives": True},
 }
 
 LABELS = {"baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific", "patchcore": "+3 patchcore"}
@@ -79,7 +74,7 @@ def run_one(step, category, data):
     test_maps, test_labels, test_masks = score_split(method, test)
     result = evaluate(
         val_maps, val_labels, test_maps, test_labels, test_masks,
-        **EVALUATION_OPTIONS.get((step, category), {}),
+        **getattr(method, "evaluation_options", {}),
     )
 
     out = RESULTS / step / category
