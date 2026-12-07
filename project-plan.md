@@ -124,6 +124,7 @@ to score low there.
 - Result table: 4–8 categories × 4 steps × (Image AUROC, Pixel AUROC, F1)
 - Confusion matrices (image level, Test set): best classical vs PatchCore
 - 3 success + 3 failure examples: classical vs PatchCore side by side
+- ROC + PR curve (one category, best classical vs PatchCore): shows where AUROC and the max-F1 threshold come from. Learning aid, cut first
 
 ## 5. Hypothesis
 

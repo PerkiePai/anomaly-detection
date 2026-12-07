@@ -6,11 +6,13 @@ For each chosen category and step (project-plan.md Section 4):
     fit on good Train images -> score Val and Test -> evaluate -> save.
 Each category has its own progress bar, then its results are printed together.
 Saves results/<step>/<category>/metrics.json and maps.npz (git ignores results/);
-the confusion matrix is inside metrics.json, so plots can be made without re-running.
+metrics.json also holds the confusion matrix and timing (fit seconds, ms per image).
+At the end it offers to draw the figures (src/plot.py); default = yes.
 A method whose file is still empty shows as "skipped".
 """
 import importlib
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -69,13 +71,22 @@ def run_one(step, category, data):
     if method is None:
         return None
     train, val, test = data
+    t0 = time.perf_counter()
     method.fit(train)
+    t1 = time.perf_counter()
     val_maps, val_labels, _ = score_split(method, val)
     test_maps, test_labels, test_masks = score_split(method, test)
+<<<<<<< HEAD
     result = evaluate(
         val_maps, val_labels, test_maps, test_labels, test_masks,
         **getattr(method, "evaluation_options", {}),
     )
+=======
+    t2 = time.perf_counter()
+    result = evaluate(val_maps, val_labels, test_maps, test_labels, test_masks)
+    result["fit_seconds"] = round(t1 - t0, 2)
+    result["ms_per_image"] = round((t2 - t1) / (len(val) + len(test)) * 1000, 1)  # inference, Val + Test
+>>>>>>> 5f1a29c (Feat: plot.py)
 
     out = RESULTS / step / category
     out.mkdir(parents=True, exist_ok=True)
@@ -92,7 +103,7 @@ def format_line(step, result):
     if result is None:
         return f"  {LABELS[step]:<14}skipped (method not written yet)"
     return (f"  {LABELS[step]:<14}img AUROC {result['image_auroc']:.3f}   "
-            f"pix AUROC {result['pixel_auroc']:.3f}   F1 {result['f1']:.2f}")
+            f"pix AUROC {result['pixel_auroc']:.3f}   F1 {result['f1']:.2f}   {result['ms_per_image']:.1f} ms/img")
 
 
 def ask_mode():
@@ -141,6 +152,10 @@ def main():
                 bar.update()
             bar.set_description(f"{category:<10} {'':<10}")
         print("\n".join(lines))
+
+    if _input("\nPlot figures? [Y/n]: ").lower() not in ("n", "no"):
+        from src.plot import main as make_plots  # imported here so matplotlib loads only when needed
+        make_plots()
 
 
 if __name__ == "__main__":
