@@ -5,8 +5,9 @@ continuous 256x256 float32 scores; no smoothing, thresholding or morphology.
 Set flatten=False when the runner already flattens illumination. Fit and score
 must use the same preprocessing. variant='baseline' preserves the original;
 'robust' uses sampled Train medians/MADs, optionally over several windows.
-Method() keeps the original 9x9 baseline; for_category('tile') selects 15x15
-from fixed-split Val diagnostics. Shared-evaluator confirmation/Test are pending.
+Tile() selects 15x15 from fixed-split Val diagnostics; Method() keeps the
+original 9x9 baseline. for_category() remains a compatible factory.
+Shared-evaluator confirmation/Test are pending.
 
 Karimi & Asemani (2014), doi:10.1016/j.isatra.2013.11.015, reviews statistical
 tile inspection and its defect-size limitations. The multi-window combination
@@ -128,6 +129,14 @@ class Method:
         return np.minimum(deviation, np.finfo(np.float32).max).astype(np.float32)
 
 
+class Tile(Method):
+    """Named method for the team runner, with the Val-selected 15x15 window."""
+
+    def __init__(self, **params):
+        params.setdefault("local_window", 15)
+        super().__init__(**params)
+
+
 def for_category(category, **params):
     """Val-selected 15x15 window, original mean/std calibration, unless overridden.
 
@@ -135,6 +144,5 @@ def for_category(category, **params):
     Robust calibration and multiple windows remain experimental.
     """
     if category == "tile":
-        params.setdefault("local_window", 15)
-        return Method(**params)
+        return Tile(**params)
     raise ValueError(f"Tile is not used for {category!r}; it covers tile")

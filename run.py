@@ -37,7 +37,7 @@ SPECIFIC = {
 STEPS = {
     "baseline":   lambda c: ("baseline", "MeanDiff", {}),
     "preprocess": lambda c: ("baseline", "MeanDiff", {"preprocess": True}),
-    "specific":   lambda c: (*SPECIFIC[c], {}),
+    "specific":   lambda c: (*SPECIFIC[c], {"category": c} if c in ("wood", "leather") else {}),
     "patchcore":  lambda c: ("patchcore", "PatchCore", {}),
 }
 

@@ -5,9 +5,10 @@ those bands and the approximation, then reconstruct the off-grain residual.
 Leather instead measures local energy deviations across all detail bands.
 Input: 256x256 RGB or gray, uint8 or preprocessed float. Output: continuous
 256x256 float32 scores. Smoothing, thresholds and morphology stay downstream.
-Method() preserves the original Haar/level-2 baseline. for_category('wood')
-selects Haar/level-4 from fixed-split Val diagnostics; pass level=2 to reproduce
-the original factory. Shared-evaluator confirmation and final Test are pending.
+Wavelet(category='wood') selects Haar/level-4 from fixed-split Val diagnostics;
+Wavelet(category='leather') retains level 2. Method() preserves the original
+Haar/level-2 baseline. for_category() remains a compatible factory.
+Shared-evaluator confirmation and final Test are pending.
 variant='baseline' preserves the original scoring rule. 'robust' is an
 experimental adaptation: log-energy median/MAD calibration and soft, locally
 adaptive grain suppression. It is not a reproduction of a published algorithm.
@@ -217,6 +218,18 @@ class Method:
         return self._crop(np.abs(rec))
 
 
+class Wavelet(Method):
+    """Named method for the team runner; category selects Wood or Leather.
+
+    The runner must pass category='leather' for Leather. Explicit parameters
+    override the Val-selected depth; Method() retains the original baseline.
+    """
+
+    def __init__(self, category="wood", **params):
+        params.setdefault("level", 4 if category == "wood" else 2)
+        super().__init__(category=category, **params)
+
+
 def for_category(category, **params):
     """Val-selected Wood depth; Leather baseline. Explicit parameters take priority.
 
@@ -224,6 +237,5 @@ def for_category(category, **params):
     Robust variants remain experimental; the selected rule is hard suppression.
     """
     if category in ("wood", "leather"):
-        params.setdefault("level", 4 if category == "wood" else 2)
-        return Method(category=category, **params)
+        return Wavelet(category=category, **params)
     raise ValueError(f"Wavelet is not used for {category!r}; it covers wood, leather")
