@@ -5,6 +5,7 @@ then which categories to run (space-separated numbers; Enter = all).
 For each chosen category and step (project-plan.md Section 4):
     fit on good Train images -> score Val and Test -> evaluate -> save.
 Each category has its own progress bar, then its results are printed together.
+Transistor's specific step minimizes false positives at 80% or higher Val recall.
 Saves results/<step>/<category>/metrics.json and maps.npz (git ignores results/);
 the confusion matrix is inside metrics.json, so plots can be made without re-running.
 A method whose file is still empty shows as "skipped".
@@ -28,7 +29,7 @@ CATEGORIES = ["grid", "wood", "bottle", "transistor",  # Tier 1
 SPECIFIC = {
     "grid": ("fft", "FFTNotch"), "carpet": ("fft", "FFTNotch"), "zipper": ("fft", "FFT1D"),
     "wood": ("wavelet", "Wavelet"), "leather": ("wavelet", "Wavelet"), "tile": ("tile", "Tile"),
-    "bottle": ("polar", "Polar"), "transistor": ("template", "GoldenTemplate"),
+    "bottle": ("polar", "PolarTemplate"), "transistor": ("template", "GoldenTemplate"),
 }
 
 # The 4 experiment steps. Each gives (module, class, constructor arguments) for a category.
@@ -39,6 +40,9 @@ STEPS = {
     "patchcore":  lambda c: ("patchcore", "PatchCore", {}),
 }
 
+EVALUATION_OPTIONS = {
+    ("specific", "transistor"): {"min_recall": 0.80, "minimize_false_positives": True},
+}
 
 LABELS = {"baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific", "patchcore": "+3 patchcore"}
 
@@ -73,7 +77,10 @@ def run_one(step, category, data):
     method.fit(train)
     val_maps, val_labels, _ = score_split(method, val)
     test_maps, test_labels, test_masks = score_split(method, test)
-    result = evaluate(val_maps, val_labels, test_maps, test_labels, test_masks)
+    result = evaluate(
+        val_maps, val_labels, test_maps, test_labels, test_masks,
+        **EVALUATION_OPTIONS.get((step, category), {}),
+    )
 
     out = RESULTS / step / category
     out.mkdir(parents=True, exist_ok=True)
