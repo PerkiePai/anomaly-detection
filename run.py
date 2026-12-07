@@ -28,7 +28,7 @@ CATEGORIES = ["grid", "wood", "bottle", "transistor",  # Tier 1
 SPECIFIC = {
     "grid": ("fft", "FFTNotch"), "carpet": ("fft", "FFTNotch"), "zipper": ("fft", "FFT1D"),
     "wood": ("wavelet", "Wavelet"), "leather": ("wavelet", "Wavelet"), "tile": ("tile", "Tile"),
-    "bottle": ("polar", "Polar"), "transistor": ("template", "GoldenTemplate"),
+    "bottle": ("polar", "PolarTemplate"), "transistor": ("template", "GoldenTemplate"),
 }
 
 # The 4 experiment steps. Each gives (module, class, constructor arguments) for a category.
@@ -38,7 +38,6 @@ STEPS = {
     "specific":   lambda c: (*SPECIFIC[c], {}),
     "patchcore":  lambda c: ("patchcore", "PatchCore", {}),
 }
-
 
 LABELS = {"baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific", "patchcore": "+3 patchcore"}
 
@@ -73,7 +72,10 @@ def run_one(step, category, data):
     method.fit(train)
     val_maps, val_labels, _ = score_split(method, val)
     test_maps, test_labels, test_masks = score_split(method, test)
-    result = evaluate(val_maps, val_labels, test_maps, test_labels, test_masks)
+    result = evaluate(
+        val_maps, val_labels, test_maps, test_labels, test_masks,
+        **getattr(method, "evaluation_options", {}),
+    )
 
     out = RESULTS / step / category
     out.mkdir(parents=True, exist_ok=True)
