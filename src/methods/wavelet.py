@@ -5,10 +5,12 @@ those bands and the approximation, then reconstruct the off-grain residual.
 Leather instead measures local energy deviations across all detail bands.
 Input: 256x256 RGB or gray, uint8 or preprocessed float. Output: continuous
 256x256 float32 scores. Smoothing, thresholds and morphology stay downstream.
-Wavelet(category='wood') selects Haar/level-4 from fixed-split Val diagnostics;
-Wavelet(category='leather') retains level 2. Method() preserves the original
-Haar/level-2 baseline. for_category() remains a compatible factory.
-Shared-evaluator confirmation and final Test are pending.
+Wavelet(category='wood') selects sym4/level-5 with scale weights;
+Wavelet(category='leather') selects Haar/level-4, a 3x3 energy window and scale
+weights. Method() preserves the original Haar/level-2 baseline.
+Defaults maximize mean(Image AUROC, Pixel AUROC) on the shared Validation split
+in the 168-configuration texture comparison, before frozen Test scoring.
+for_category() uses the selected defaults without an external preset file.
 variant='baseline' preserves the original scoring rule. 'robust' is an
 experimental adaptation: log-energy median/MAD calibration and soft, locally
 adaptive grain suppression. It is not a reproduction of a published algorithm.
@@ -219,21 +221,42 @@ class Method:
 
 
 class Wavelet(Method):
-    """Named method for the team runner; category selects Wood or Leather.
+    """Runner defaults selected separately for Wood and Leather on Validation.
 
-    The runner must pass category='leather' for Leather. Explicit parameters
-    override the Val-selected depth; Method() retains the original baseline.
+    Explicit parameters take priority. The selected scale weights apply only
+    to their selected basis/depth; a different basis/depth defaults to uniform
+    weights. Pass scale_weights=None to request uniform weights explicitly.
+    Method() retains the original Haar/level-2 baseline. Robust experiments
+    may require a shallower depth to leave interior calibration samples.
     """
 
     def __init__(self, category="wood", **params):
-        params.setdefault("level", 4 if category == "wood" else 2)
+        # น้ำหนักเรียงจากระดับหยาบไปละเอียด ตรงกับลำดับ wavedec2()[1:]
+        defaults = {
+            "wood": {
+                "wavelet": "sym4", "level": 5, "energy_window": 5,
+                "scale_weights": (0.5, 0.625, 0.75, 0.875, 1.0),
+            },
+            "leather": {
+                "wavelet": "haar", "level": 4, "energy_window": 3,
+                "scale_weights": (1.0, 0.8333333333333334, 0.6666666666666667, 0.5),
+            },
+        }.get(category)
+        if defaults is not None:
+            for name in ("wavelet", "level", "energy_window"):
+                params.setdefault(name, defaults[name])
+            # เปลี่ยน basis/depth แล้วไม่ติดน้ำหนักเดิมที่อาจมีจำนวนระดับไม่ตรงกัน
+            if (params["wavelet"] == defaults["wavelet"]
+                    and params["level"] == defaults["level"]):
+                params.setdefault("scale_weights", defaults["scale_weights"])
         super().__init__(category=category, **params)
 
 
 def for_category(category, **params):
-    """Val-selected Wood depth; Leather baseline. Explicit parameters take priority.
+    """Validation-selected defaults for Wood/Leather; explicit arguments win.
 
-    Original Wood: for_category('wood', level=2), or Method().
+    Original rule: Method(category=category), or explicitly pass wavelet='haar',
+    level=2, energy_window=5, scale_weights=None.
     Robust variants remain experimental; the selected rule is hard suppression.
     """
     if category in ("wood", "leather"):

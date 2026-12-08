@@ -5,15 +5,17 @@ continuous 256x256 float32 scores; no smoothing, thresholding or morphology.
 Set flatten=False when the runner already flattens illumination. Fit and score
 must use the same preprocessing. variant='baseline' preserves the original;
 'robust' uses sampled Train medians/MADs, optionally over several windows.
-Tile() selects 15x15 from fixed-split Val diagnostics; Method() keeps the
-original 9x9 baseline. for_category() remains a compatible factory.
-Shared-evaluator confirmation/Test are pending.
+Tile() selects a 29x29 window without illumination flattening; Method() keeps
+the original 9x9 baseline with flattening. for_category() uses Tile defaults.
+The defaults maximize mean(Image AUROC, Pixel AUROC) on the shared Validation
+split in the 168-configuration texture comparison, before frozen Test scoring.
+Explicit constructor arguments override these selected defaults.
 
 Karimi & Asemani (2014), doi:10.1016/j.isatra.2013.11.015, reviews statistical
 tile inspection and its defect-size limitations. The multi-window combination
 here is our adaptation, not their algorithm. Median/MAD follows Rousseeuw &
-Croux (1993), doi:10.1080/01621459.1993.10476408. The shared additive Gaussian
-flattening is retained; it is not the logarithmic Retinex of Jobson et al.
+Croux (1993), doi:10.1080/01621459.1993.10476408. Optional shared additive
+Gaussian flattening is not the logarithmic Retinex of Jobson et al.
 (1997), doi:10.1109/83.557356. Thresholds/morphology remain downstream.
 """
 import cv2
@@ -130,17 +132,23 @@ class Method:
 
 
 class Tile(Method):
-    """Named method for the team runner, with the Val-selected 15x15 window."""
+    """Runner defaults: baseline scoring, 29x29 window, no light flattening.
+
+    Use Method() for the original baseline. To reproduce the previous runner
+    configuration, pass local_window=15, flatten=True explicitly.
+    """
 
     def __init__(self, **params):
-        params.setdefault("local_window", 15)
+        # ค่าที่เลือกจาก Validation อยู่ในไฟล์นี้โดยตรง ไม่ต้องใช้ preset ภายนอก
+        params.setdefault("local_window", 29)
+        params.setdefault("flatten", False)
         super().__init__(**params)
 
 
 def for_category(category, **params):
-    """Val-selected 15x15 window, original mean/std calibration, unless overridden.
+    """Val-selected 29x29 window without flattening, unless overridden.
 
-    Original Tile: for_category('tile', local_window=9), or Method().
+    Original Tile: Method(), or local_window=9, flatten=True explicitly.
     Robust calibration and multiple windows remain experimental.
     """
     if category == "tile":
