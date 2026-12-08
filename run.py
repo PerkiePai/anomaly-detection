@@ -22,7 +22,6 @@ from tqdm import tqdm
 from src.augmentation import contrast_copies, gamma_copies, gaussian_blur_copies, noise_blur_copies, rotation_copies
 from src.data import load_split
 from src.evaluate import evaluate
-from src.methods.texture_presets import get_texture_params
 
 RESULTS = Path(__file__).parent / "results"
 
@@ -37,9 +36,8 @@ SPECIFIC = {
 }
 
 SPECIFIC_OPTIONS = {
-    "wood": {"category": "wood", **get_texture_params("wood")},
-    "leather": {"category": "leather", **get_texture_params("leather")},
-    "tile": get_texture_params("tile"),
+    "wood": {"category": "wood"},
+    "leather": {"category": "leather"},
     "transistor": {"augment_brightness": False},
 }
 AUGMENTATION_OPTIONS = {"transistor": {"augment_brightness_and_blur": True}}
@@ -54,17 +52,11 @@ TRAIN_AUGMENTATIONS = {
 }
 AUGMENTED_CATEGORIES = AUGMENTATION_OPTIONS.keys() | TRAIN_AUGMENTATIONS.keys()
 
-
-def specific_kwargs(category):
-    """Use frozen texture presets and retain the other category-specific options."""
-    return SPECIFIC_OPTIONS.get(category, {}).copy()
-
-
 # Each step gives (module, class, constructor arguments) for a category.
 STEPS = {
     "baseline":   lambda c: ("baseline", "MeanDiff", {}),
     "preprocess": lambda c: ("baseline", "MeanDiff", {"preprocess": True}),
-    "specific":   lambda c: (*SPECIFIC[c], specific_kwargs(c)),
+    "specific":   lambda c: (*SPECIFIC[c], SPECIFIC_OPTIONS.get(c, {})),
     "augmentation": lambda c: (*SPECIFIC[c], AUGMENTATION_OPTIONS.get(c, SPECIFIC_OPTIONS.get(c, {}))),
     "patchcore":  lambda c: ("patchcore", "PatchCore", {}),
 }
