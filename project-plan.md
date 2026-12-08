@@ -76,7 +76,11 @@ Deep learning reference (every category):  PatchCore
 |---|---|---|
 | Illumination flattening (image − large Gaussian blur) | Remove uneven lighting | L03 |
 | CLAHE | Boost faint, low-contrast defects | L03 |
-| Add Gaussian noise / JPEG compression → median or bilateral denoise | Test robustness to a cheap camera | L06, L07 |
+| Add Gaussian noise (σ = 10) → bilateral denoise | Test robustness to a cheap camera (noise study, Section 4) | L06, L07 |
+
+**Augmentation (rows B+2, S+2).** Extra copies of good Train images, with a recipe per category in `src/augmentation.py`
+(rotation for Grid, blur for Bottle, contrast for Carpet, noise + blur for Leather, gamma for Tile, brightness + blur
+for Transistor). It changes the Train set only; the method is the same as the row above. Recipes were tuned by C.
 
 **Core techniques**
 
@@ -100,35 +104,43 @@ Deep learning reference (every category):  PatchCore
 | Golden template | Alignment | Phase correlation |
 | Morphology | Opening · min. blob area | 3×3 · 20 px |
 | Threshold | Rule (all methods) | Maximise F1 on Val |
-| PatchCore | Backbone · layers · coreset · k | WideResNet-50 · layer 2+3 · 10% · 1 |
+| PatchCore | Backbone · layers · coreset · k | WideResNet-50 · layer 2+3 · 5% · 1 |
 
 **Tools:** Python, OpenCV, NumPy, scikit-image, PyWavelets, anomalib (PatchCore), scikit-learn (metrics).
 
 ## 4. Experiment
 
-**Baseline + 3 adjustments**, each run on Tier 1 categories, then Tier 2 (Section 6):
+Two axes: the **method** (B baseline, S specific, P PatchCore) and the **input** (raw, +1 = flatten + CLAHE, +2 = +1 and augmented Train). Run on Tier 1, then Tier 2 (Section 6):
 
-| Step | Method | Type |
+| Row | Method | Input |
 |---|---|---|
-| Baseline | \|test − mean good image\| → global threshold | Naive classical |
-| +1 | Baseline + illumination flattening + CLAHE | Classical |
-| +2 | Category-specific technique (Section 2) | Classical |
-| +3 | PatchCore | Deep learning reference |
+| B | \|test − mean good image\| → global threshold | raw |
+| B+1 | same | flattening + CLAHE |
+| B+2 | same | flattening + CLAHE, Train plus augmented copies |
+| S | Category-specific technique (Section 2) | raw |
+| S+1 | same | flattening + CLAHE |
+| S+2 | same | flattening + CLAHE, Train plus augmented copies |
+| P | PatchCore, deep learning reference | raw |
+
+Each row adds one thing to the row before it, so the effect of preprocessing and of augmentation is read as a
+difference on both the baseline and the specific method. The +2 rows run only where a recipe exists (not Wood, not Zipper).
 
 On textures the mean good image is nearly flat grey (patterns are shifted), so the baseline is expected
 to score low there.
 
-**Extra study:** each method on clean vs noisy vs denoised input (noise + denoise preprocessing).
+**Noise study** (separate from augmentation: it changes the test input, not Train): fit on clean Train, then score
+clean vs noisy vs noisy + denoised Val and Test images, for B, B+1, S, S+1 and P on Tier 1.
+Code: `src/noise_study.py`. It tests H4.
 
 **Outputs**
-- Result table: 4–8 categories × 4 steps × (Image AUROC, Pixel AUROC, F1)
+- Result table: 4–8 categories × 7 rows × (Image AUROC, Pixel AUROC, F1)
 - Confusion matrices (image level, Test set): best classical vs PatchCore
 - 3 success + 3 failure examples: classical vs PatchCore side by side
 - ROC + PR curve (one category, best classical vs PatchCore): shows where AUROC and the max-F1 threshold come from. Learning aid, cut first
 
 ## 5. Hypothesis
 
-| Categories | Baseline | +Preprocess | +Specific | PatchCore |
+| Categories | B | B+1 | S | P |
 |---|---|---|---|---|
 | Periodic (1–3) | Low | Mid | High | High |
 | Directional / uniform (4–6) | Low | Mid | High | High |
@@ -172,7 +184,7 @@ Everyone reviews Matsui & Kawamura (2026) as the shared paper on classical inspe
 2. Parameter tuning. Keep the starting values; still pick thresholds on Val.
 3. Tier 2 categories.
 
-Never cut: 5 papers, 3 preprocessing methods, baseline + 3 adjustments, 2 confusion matrices, 3 success + 3 failure examples.
+Never cut: 5 papers, 3 preprocessing methods, baseline + 3 adjustments (B+1, S, P), 2 confusion matrices, 3 success + 3 failure examples.
 
 **Shared code**
 
@@ -190,7 +202,10 @@ class Method:
 src/data.py          # C & D: load a category, Train / Val / Test split
 src/evaluate.py      # D: maps -> Image AUROC, Pixel AUROC, F1, confusion matrix
 src/preprocess.py    # A: illumination flattening, CLAHE, noise + denoise
+src/augmentation.py  # C: per-category augmentation recipes (B+2 and S+2)
 src/postprocess.py   # B: morphology clean-up
+src/noise_study.py   # D: clean vs noisy vs denoised
+src/plot.py          # D: figures for the slides (results/figures/)
 src/methods/         # one file per method, owned by its author
     baseline.py  fft.py  wavelet.py  tile.py  polar.py  template.py  patchcore.py
 run.py               # python run.py: asks classical or + deep learning, then which categories
@@ -216,3 +231,19 @@ the product's structure improve defect detection and localization over shared pr
 does standard PatchCore do better? We compare the baseline, baseline with preprocessing, structure-specific
 methods, and PatchCore on the same held-out images using image AUROC, pixel AUROC, and F1. In our protocol,
 method fitting uses good training images. Labelled validation images are used for tuning and threshold selection.
+
+## 8. Slides and figures
+
+Slide numbers follow `Project_Template.pptx`. Figures are drawn by `src/plot.py` into `results/figures/`.
+
+| Slide | Content | Figure or source |
+|---|---|---|
+| 3 Dataset | Split, class counts, samples (good / defect / mask) | `class_distribution.png`; sample grid (to build) |
+| 4 Related work | 5 papers + gap | Section 7 |
+| 5 Preprocessing | Flatten, CLAHE, noise + denoise, augmentation: pipeline + before / after | `noise_study.png`; before / after samples (to build) |
+| 6 to 7 Model | Pipeline per method, PatchCore layer shapes, design choices | Diagrams (Canva); Section 3 table |
+| 8 Experiment | Result table + 2 confusion matrices (best classical vs PatchCore) | `heatmap.png`, `gap_to_patchcore.png`, `image_vs_pixel.png`, `confusion_matrix.png`, `runtime.png` |
+| 9 Analysis, pros | 3 success examples, classical vs PatchCore | `examples.png`, `defect_recall.png` |
+| 10 Analysis, cons | 3 failure examples (Zipper, Carpet, Transistor) | `examples.png` |
+
+To build: `src/plot_samples.py` for a sample picture per method and the preprocessing before / after.

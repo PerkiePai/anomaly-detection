@@ -1,6 +1,6 @@
 # Figures for the slides, built from results/ written by run.py. run.py offers to call this at the end.
 # Plot without re-running run.py:  uv run python -m src.plot  #from the repo root
-# Saves to results/figures/: heatmap, gap_to_patchcore, image_vs_pixel, runtime, confusion_matrix, examples, defect_recall.
+# Saves to results/figures/: heatmap, gap_to_patchcore, image_vs_pixel, runtime, confusion_matrix, examples, defect_recall, class_distribution.
 import json
 from pathlib import Path
 
@@ -18,10 +18,12 @@ from src.evaluate import image_scores
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 OUT = RESULTS / "figures"
 CATEGORIES = ["grid", "wood", "bottle", "transistor", "carpet", "leather", "zipper", "tile"]
-STEPS = ["baseline", "preprocess", "specific", "patchcore"]
-CLASSICAL = STEPS[:3]
-LABELS = {"baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific", "patchcore": "+3 PatchCore"}
-COLORS = {"baseline": "#8c8c8c", "preprocess": "#4c78a8", "specific": "#f58518", "patchcore": "#2ca02c"}
+from run import LABELS, STEPS as _STEPS
+
+STEPS = list(_STEPS)  # baseline, baseline_prep, baseline_prep_aug, specific, specific_prep, specific_prep_aug, patchcore
+CLASSICAL = STEPS[:-1]
+COLORS = {"baseline": "#bdbdbd", "baseline_prep": "#8c8c8c", "baseline_prep_aug": "#4d4d4d",
+          "specific": "#fdae6b", "specific_prep": "#f58518", "specific_prep_aug": "#b35806", "patchcore": "#2ca02c"}
 
 
 def metrics(step, c):
@@ -59,7 +61,7 @@ def save(fig, name):
 def heatmap():
     cmap = plt.get_cmap("viridis").copy()
     cmap.set_bad("#dddddd")
-    fig, axes = plt.subplots(1, 2, figsize=(9, 5), layout="constrained")
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
     for ax, key, title in zip(axes, ["image_auroc", "pixel_auroc"], ["Image AUROC", "Pixel AUROC"]):
         m = np.full((len(CATEGORIES), len(STEPS)), np.nan)
         for i, c in enumerate(CATEGORIES):
@@ -70,7 +72,7 @@ def heatmap():
         for (i, j), v in np.ndenumerate(m):
             ax.text(j, i, "-" if np.isnan(v) else f"{v:.2f}", ha="center", va="center",
                     color="white" if v < 0.75 else "black")
-        ax.set(title=title, xticks=range(4), yticks=range(len(CATEGORIES)))
+        ax.set(title=title, xticks=range(len(STEPS)), yticks=range(len(CATEGORIES)))
         ax.set_xticklabels([LABELS[s] for s in STEPS], rotation=30, ha="right")
         ax.set_yticklabels(CATEGORIES)
     fig.colorbar(im, ax=axes, shrink=0.8)
@@ -115,7 +117,7 @@ def runtime():
     for ax, key, title in zip(axes, ["ms_per_image", "fit_seconds"], ["Inference (ms per image)", "Fit on Train (seconds)"]):
         for j, s in enumerate(STEPS):
             vals = [(metrics(s, c) or {}).get(key, np.nan) for c in CATEGORIES]
-            ax.bar(np.arange(len(CATEGORIES)) + j * 0.2 - 0.3, vals, 0.2, color=COLORS[s], label=LABELS[s])
+            ax.bar(np.arange(len(CATEGORIES)) + (j - 3) * 0.11, vals, 0.11, color=COLORS[s], label=LABELS[s])
         ax.set(title=title, yscale="log", xticks=range(len(CATEGORIES)))
         ax.set_xticklabels(CATEGORIES, rotation=30, ha="right")
     axes[0].legend(fontsize=8)
@@ -195,8 +197,26 @@ def defect_recall():
     save(fig, "defect_recall")
 
 
+def class_distribution():
+    # good vs defective image counts per category and split (needs only the split manifest)
+    cats = json.loads(MANIFEST_PATH.read_text())["categories"]
+    fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), sharey=True, constrained_layout=True)
+    x = np.arange(len(CATEGORIES))
+    for ax, split in zip(axes, ["train", "val", "test"]):
+        good = [sum(s["label"] == 0 for s in cats[c][split]) for c in CATEGORIES]
+        bad = [sum(s["label"] == 1 for s in cats[c][split]) for c in CATEGORIES]
+        ax.bar(x, good, label="good", color="#4c78a8")
+        ax.bar(x, bad, bottom=good, label="defective", color="#e45756")
+        ax.set_title(split.capitalize())
+        ax.set_xticks(x, CATEGORIES, rotation=45, ha="right")
+    axes[0].set_ylabel("images")
+    axes[0].set_ylim(top=310)  # Carpet Train has 280
+    axes[-1].legend()
+    save(fig, "class_distribution")
+
+
 def main():
-    for fn in (heatmap, gap_to_patchcore, image_vs_pixel, runtime, confusion_matrix, examples, defect_recall):
+    for fn in (class_distribution, heatmap, gap_to_patchcore, image_vs_pixel, runtime, confusion_matrix, examples, defect_recall):
         fn()
 
 

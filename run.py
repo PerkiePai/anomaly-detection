@@ -1,7 +1,8 @@
 """Run the experiment: python run.py
 
-It asks whether to run classical methods or to include +3 PatchCore, then which categories
-to run (space-separated numbers; Enter = all). Supported categories include +2.5 augmentation.
+It asks which methods to run (classical, + PatchCore, or PatchCore only), then which categories
+(space-separated numbers; Enter = all). Rows: B baseline, S category-specific, P PatchCore;
++1 = flatten light + CLAHE, +2 = +1 and extra augmented Train images (only categories with a recipe).
 For each chosen category and step (project-plan.md Section 4):
     fit on good Train images -> score Val and Test -> evaluate -> save.
 Each category has its own progress bar, then its results are printed together.
@@ -13,15 +14,15 @@ A method whose file is still empty shows as "skipped".
 import importlib
 import json
 import time
-from functools import partial
 from pathlib import Path
 
 import numpy as np
 from tqdm import tqdm
 
-from src.augmentation import contrast_copies, gamma_copies, gaussian_blur_copies, noise_blur_copies, rotation_copies
+from src.augmentation import RECIPES, augment
 from src.data import load_split
 from src.evaluate import evaluate
+from src.preprocess import Preprocessed
 
 RESULTS = Path(__file__).parent / "results"
 
@@ -35,45 +36,40 @@ SPECIFIC = {
     "bottle": ("polar", "PolarTemplate"), "transistor": ("template", "GoldenTemplate"),
 }
 
-SPECIFIC_OPTIONS = {
-    "wood": {"category": "wood"},
-    "leather": {"category": "leather"},
-    "transistor": {"augment_brightness": False},
-}
-AUGMENTATION_OPTIONS = {"transistor": {"augment_brightness_and_blur": True}}
-TRAIN_AUGMENTATIONS = {
-    "grid": partial(rotation_copies, degrees=1),
-    "bottle": partial(gaussian_blur_copies, sigma_range=(0.5, 0.8)),
-    "carpet": partial(contrast_copies, factors=(0.90, 0.925, 0.95, 1.05, 1.075, 1.10)),
-    "leather": partial(
-        noise_blur_copies, noise_sigma_range=(2, 4), blur_sigma_range=(0.45, 0.65), copies_per_blur_mode=5
-    ),
-    "tile": partial(gamma_copies, factors=(0.90, 0.95, 1.05, 1.10)),
-}
-AUGMENTED_CATEGORIES = AUGMENTATION_OPTIONS.keys() | TRAIN_AUGMENTATIONS.keys()
+SPECIFIC_OPTIONS = {"wood": {"category": "wood"}, "leather": {"category": "leather"}, "carpet": {"k": 5}}  # carpet k tuned on Val
 
-# Each step gives (module, class, constructor arguments) for a category.
+# Each step: (method, preprocess, augment). method "base" = MeanDiff, "specific" = SPECIFIC[category].
 STEPS = {
-    "baseline":   lambda c: ("baseline", "MeanDiff", {}),
-    "preprocess": lambda c: ("baseline", "MeanDiff", {"preprocess": True}),
-    "specific":   lambda c: (*SPECIFIC[c], SPECIFIC_OPTIONS.get(c, {})),
-    "augmentation": lambda c: (*SPECIFIC[c], AUGMENTATION_OPTIONS.get(c, SPECIFIC_OPTIONS.get(c, {}))),
-    "patchcore":  lambda c: ("patchcore", "PatchCore", {}),
+    "baseline":          ("base", False, False),
+    "baseline_prep":     ("base", True, False),
+    "baseline_prep_aug": ("base", True, True),
+    "specific":          ("specific", False, False),
+    "specific_prep":     ("specific", True, False),
+    "specific_prep_aug": ("specific", True, True),
+    "patchcore":         ("patchcore", False, False),
 }
 
 LABELS = {
-    "baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific",
-    "augmentation": "+2.5 augmentation", "patchcore": "+3 patchcore",
+    "baseline": "B", "baseline_prep": "B+1", "baseline_prep_aug": "B+2",
+    "specific": "S", "specific_prep": "S+1", "specific_prep_aug": "S+2", "patchcore": "P",
 }
 
 
 def build(step, category):
-    """Build the method for a step and category when available."""
-    if step == "augmentation" and category not in AUGMENTED_CATEGORIES:
+    """Build the method for a step and category; None if it does not exist (empty file, no augmentation recipe)."""
+    kind, prep, aug = STEPS[step]
+    if aug and category not in RECIPES:
         return None
-    module, name, kwargs = STEPS[step](category)
+    module, name, kwargs = {
+        "base": ("baseline", "MeanDiff", {}),
+        "specific": (*SPECIFIC[category], SPECIFIC_OPTIONS.get(category, {})),
+        "patchcore": ("patchcore", "PatchCore", {}),
+    }[kind]
     cls = getattr(importlib.import_module(f"src.methods.{module}"), name, None)
-    return cls(**kwargs) if cls else None
+    if cls is None:
+        return None
+    method = cls(**kwargs)
+    return Preprocessed(method) if prep else method
 
 
 def load_category(category):
@@ -97,17 +93,14 @@ def run_one(step, category, data):
         return None
     train, val, test = data
     t0 = time.perf_counter()
-    if step == "augmentation" and category in TRAIN_AUGMENTATIONS:
-        train = train + TRAIN_AUGMENTATIONS[category](train)
+    if STEPS[step][2]:
+        train = augment(category, train)
     method.fit(train)
     t1 = time.perf_counter()
     val_maps, val_labels, _ = score_split(method, val)
     test_maps, test_labels, test_masks = score_split(method, test)
     t2 = time.perf_counter()
-    result = evaluate(
-        val_maps, val_labels, test_maps, test_labels, test_masks,
-        **getattr(method, "evaluation_options", {}),
-    )
+    result = evaluate(val_maps, val_labels, test_maps, test_labels, test_masks)
     result["fit_seconds"] = round(t1 - t0, 2)
     result["ms_per_image"] = round((t2 - t1) / (len(val) + len(test)) * 1000, 1)  # inference, Val + Test
 
@@ -124,18 +117,24 @@ def run_one(step, category, data):
 
 def format_line(step, result):
     if result is None:
-        return f"  {LABELS[step]:<20}skipped (method not written yet)"
-    return (f"  {LABELS[step]:<20}img AUROC {result['image_auroc']:.3f}   "
+        return f"  {LABELS[step]:<5}skipped (method not written yet)"
+    return (f"  {LABELS[step]:<5}img AUROC {result['image_auroc']:.3f}   "
             f"pix AUROC {result['pixel_auroc']:.3f}   F1 {result['f1']:.2f}   {result['ms_per_image']:.1f} ms/img")
 
 
 def ask_mode():
-    print("Method [default = 1]\n  1  classical (includes +2.5 where available)\n  2  classical + deep learning (adds +3 PatchCore)")
+    classical = [s for s in STEPS if s != "patchcore"]
+    print("B = baseline, S = category-specific, P = PatchCore\n"
+          "+1 = flatten light + CLAHE, +2 = +1 and extra augmented Train images\n"
+          "\nWhich methods? [default = 1]\n"
+          "  1  classical only: B, B+1, B+2, S, S+1, S+2\n"
+          "  2  classical + deep learning: all of 1, plus P\n"
+          "  3  deep learning only: P")
     while True:
         text = _input("input: ") or "1"
-        if text in ("1", "2"):
-            return list(STEPS) if text == "2" else [s for s in STEPS if s != "patchcore"]
-        print("  Type 1 or 2")
+        if text in ("1", "2", "3"):
+            return {"1": classical, "2": list(STEPS), "3": ["patchcore"]}[text]
+        print("  Type 1, 2 or 3")
 
 
 def ask_categories():
@@ -168,10 +167,10 @@ def main():
         print(f"Preparing {category}...")
         data = load_category(category)
         lines = [category.upper() + f" {i}"]
-        category_steps = [step for step in steps if step != "augmentation" or category in AUGMENTED_CATEGORIES]
+        category_steps = [step for step in steps if not STEPS[step][2] or category in RECIPES]
         with tqdm(total=len(category_steps), bar_format="{desc} {percentage:3.0f}%|{bar:20}| {n_fmt}/{total_fmt}") as bar:
             for step in category_steps:
-                bar.set_description(f"{category:<10} {step:<12}")
+                bar.set_description(f"{category:<10} {LABELS[step]:<5}")
                 lines.append(format_line(step, run_one(step, category, data)))
                 bar.update()
             bar.set_description(f"{category:<10} {'':<10}")

@@ -42,3 +42,34 @@ def clahe_color(img, clip_limit=2.0, tiles=8):
     lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
     lab[..., 0] = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(tiles, tiles)).apply(lab[..., 0])
     return cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
+
+
+def add_noise(img, sigma=10, seed=0):
+    """Add Gaussian noise (sigma in 0-255 units) to an RGB uint8 image; same seed = same noise."""
+    noise = np.random.default_rng(seed).normal(0, sigma, img.shape)
+    return np.clip(img.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+
+
+def denoise(img, d=5, sigma_color=40, sigma_space=5):
+    """Bilateral filter: smooths noise but keeps edges. RGB uint8 in, RGB uint8 out."""
+    return cv2.bilateralFilter(img, d, sigma_color, sigma_space)
+
+
+def preprocess(img):
+    """Illumination flattening then CLAHE. RGB uint8 in, gray as 3 equal channels (uint8 RGB) out."""
+    gray = (np.clip(clahe(flatten_illumination(img)), 0, 1) * 255).astype(np.uint8)
+    return np.repeat(gray[..., None], 3, axis=2)
+
+
+class Preprocessed:
+    """Wrap any method so it fits and scores on preprocessed images."""
+
+    def __init__(self, method):
+        self.method = method
+
+    def fit(self, good_imgs):
+        self.method.fit([preprocess(img) for img in good_imgs])
+        return self
+
+    def score(self, img):
+        return self.method.score(preprocess(img))

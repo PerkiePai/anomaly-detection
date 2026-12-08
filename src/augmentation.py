@@ -1,6 +1,7 @@
 """Deterministic augmentation for normal RGB training images."""
 
 from collections.abc import Sequence
+from functools import partial
 
 import cv2
 import numpy as np
@@ -133,3 +134,19 @@ def brightness_blur_copies(
         for group in (originals, brightness)
         for image, sigma in zip(group, sigmas, strict=True)
     ]
+
+
+# Step +3: extra good Train copies per category (data preparation only; the method is the same as +2).
+RECIPES = {
+    "grid": partial(rotation_copies, degrees=1),
+    "bottle": partial(gaussian_blur_copies, sigma_range=(0.5, 0.8)),
+    "carpet": partial(contrast_copies, factors=(0.90, 0.925, 0.95, 1.05, 1.075, 1.10)),
+    "leather": partial(noise_blur_copies, noise_sigma_range=(2, 4), blur_sigma_range=(0.45, 0.65), copies_per_blur_mode=5),
+    "tile": partial(gamma_copies, factors=(0.90, 0.95, 1.05, 1.10)),
+    "transistor": partial(brightness_blur_copies, offsets=(*range(-8, -3), *range(4, 9)), sigma_range=(0.5, 0.8)),
+}
+
+
+def augment(category, train):
+    """Train images plus the category's augmented copies."""
+    return train + RECIPES[category](train)
