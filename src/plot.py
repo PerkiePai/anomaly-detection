@@ -169,20 +169,25 @@ def examples():
     rows = [("SUCCESS", *r[1:]) for r in sorted(succ)[:3]] + [("FAILURE" if r[0] == 0 else "FAILURE (P ok)", *r[2:]) for r in fail[:3]]
     if not rows:
         return
-    fig, axes = plt.subplots(len(rows), 4, figsize=(10, 2.7 * len(rows)), squeeze=False)
-    for r, (kind, c, s, i) in enumerate(rows):
-        img, _, mask = list(load_split(c, "test"))[i]
-        cl, pc = load(s, c), load("patchcore", c)
-        say = lambda d: "flagged defect" if d["pred"][i] else "called good"
-        panels = [("image", img, None, ""), ("ground truth", mask, "gray", ""),
-                  (f"{LABELS[s]} map", cl["maps"][i], "inferno", say(cl)), ("P map", pc["maps"][i], "inferno", say(pc))]
-        for k, (title, data, cmap, note) in enumerate(panels):
-            axes[r, k].imshow(data, cmap=cmap)
-            axes[r, k].set(xticks=[], yticks=[], xlabel=note)
-            if r == 0:
-                axes[r, k].set_title(title)
-        axes[r, 0].set_ylabel(f"{kind}\n{c}", fontsize=10)
-    save(fig, "examples")
+    def draw(rows, name):
+        fig, axes = plt.subplots(len(rows), 4, figsize=(10, 2.7 * len(rows)), squeeze=False)
+        for r, (kind, c, s, i) in enumerate(rows):
+            img, _, mask = list(load_split(c, "test"))[i]
+            cl, pc = load(s, c), load("patchcore", c)
+            say = lambda d: "flagged defect" if d["pred"][i] else "called good"
+            panels = [("image", img, None, ""), ("ground truth", mask, "gray", ""),
+                      (f"{LABELS[s]} map", cl["maps"][i], "inferno", say(cl)), ("P map", pc["maps"][i], "inferno", say(pc))]
+            for k, (title, data, cmap, note) in enumerate(panels):
+                axes[r, k].imshow(data, cmap=cmap)
+                axes[r, k].set(xticks=[], yticks=[], xlabel=note)
+                if r == 0:
+                    axes[r, k].set_title(title)
+            axes[r, 0].set_ylabel(f"{kind}\n{c}", fontsize=10)
+        save(fig, name)
+
+    draw(rows, "examples")
+    draw([r for r in rows if r[0] == "SUCCESS"], "examples_success")  # slide 15
+    draw([r for r in rows if r[0] != "SUCCESS"], "examples_failure")  # slide 16
 
 
 def defect_recall():
