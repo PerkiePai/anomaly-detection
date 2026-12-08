@@ -46,7 +46,7 @@ MVTec AD has no validation set, so we carve one from its test set.
 | 3 | Zipper | Periodic 1-D teeth | 1-D FFT along the teeth | L04 |
 | 4 | Wood | Directional grain | Wavelet subbands: grain stays in one direction, defects spread to others | L05 |
 | 5 | Leather | Random texture | Wavelet subbands, same as Wood | L05 |
-| 6 | Tile | Uniform with speckles | Flatten light → threshold → morphology to drop speckles | L03, L08, L09 |
+| 6 | Tile | Uniform with speckles | Local mean / std deviation in a 29×29 window (light flattening is the +1 row) | L03, L08, L09 |
 | 7 | Bottle | Round, top view | Polar transform (circle → strip) → template subtraction | L02 |
 | 8 | Transistor | Fixed pose | Golden template subtraction → morphology | L02, L09 |
 
@@ -92,14 +92,15 @@ for Transistor). It changes the Train set only; the method is the same as the ro
 | Golden template | Pixel-wise median of aligned good images. Defect = \|test − template\|. |
 | PatchCore (reference) | Pretrained CNN features per patch → memory bank of good patches. Score = distance to nearest neighbour. [Roth et al., CVPR 2022](https://openaccess.thecvf.com/content/CVPR2022/html/Roth_Towards_Total_Recall_in_Industrial_Anomaly_Detection_CVPR_2022_paper.html) |
 
-**Design choices (starting values, tuned on Val)**
+**Design choices (tuned on Val: Wood, Leather, Tile and Carpet pick the setting with the best Val AUROC; the rest keep the starting value)**
 
 | Component | Parameter | Start |
 |---|---|---|
 | Illumination flattening | Gaussian σ | 25 px |
 | CLAHE | Clip limit · tile grid | 2.0 · 8×8 |
-| FFT notch | Peak = magnitude > k × median (DC excluded) · notch radius | k = 10 · 3 px |
-| Wavelet | Basis · levels · bands kept | Haar / db4 · 2 · off-grain bands |
+| FFT notch | Peak = magnitude > k × median (DC excluded) · notch radius | k = 10 (Carpet 5) · 3 px |
+| Wavelet | Basis · levels · energy window | Wood sym4 · 5 · 5 px; Leather Haar · 4 · 3 px (scale-weighted) |
+| Tile | Local window · light flattening | 29×29 · off |
 | Polar transform | Centre / radius | Hough circle on good images |
 | Golden template | Alignment | Phase correlation |
 | Morphology | Opening · min. blob area | 3×3 · 20 px |
