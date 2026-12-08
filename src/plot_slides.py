@@ -177,8 +177,92 @@ def s14_confusion(category="grid"):
     save(fig, "s14_confusion")
 
 
+def s07_pipeline():
+    # pipeline diagram: input -> optional preprocessing -> one branch per structure -> shared scoring
+    from matplotlib.patches import FancyBboxPatch
+    W, H = 1664, 503
+    fig = plt.figure(figsize=(W / 100, H / 100))
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set(xlim=(0, W), ylim=(H, 0))
+    ax.axis("off")
+    BLUE, GREY = "#2563eb", "#555555"
+
+    def box(x, y, w, h, title, body="", fill="white", edge="#333333", tc="#222222", dashed=False, size=13):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=8", fc=fill, ec=edge,
+                                    lw=1.6, ls="--" if dashed else "-"))
+        ax.text(x + w / 2, y + (h / 2 if not body else h * 0.36), title, ha="center", va="center", fontsize=size,
+                fontweight="bold", color=tc)
+        if body:
+            ax.text(x + w / 2, y + h * 0.72, body, ha="center", va="center", fontsize=size - 3, color=tc)
+
+    def arrow(x0, y0, x1, y1, color="#333333"):
+        ax.annotate("", (x1, y1), (x0, y0), arrowprops=dict(arrowstyle="-|>", color=color, lw=1.6))
+
+    for x, t in [(55, "INPUT"), (205, "PREPROCESS"), (500, "FEATURE EXTRACTION · OUR BRANCHES"), (930, "MAP"),
+                 (1160, "CLASSIFIER (SHARED)"), (1500, "OUTPUT")]:
+        ax.text(x, 18, t, ha="center", fontsize=11, color=GREY, fontweight="bold")
+    box(10, 150, 90, 90, "RGB\nimage", "256x256")
+    box(130, 95, 150, 200, "", "", dashed=True)
+    ax.text(205, 125, "optional", ha="center", fontsize=12, fontweight="bold")
+    ax.text(205, 200, "Flatten light\n\u03c3 = 25\n\nCLAHE\nclip 2 \u00b7 8x8", ha="center", va="center", fontsize=10)
+    ax.text(205, 275, "(rows +1, +2)", ha="center", fontsize=10, color=GREY)
+    branches = [("Periodic \u00b7 Grid, Carpet, Zipper", "FFT \u2192 notch out peaks \u2192 inverse FFT"),
+                ("Texture \u00b7 Wood, Leather", "wavelet subbands \u2192 off-grain band energy"),
+                ("Uniform \u00b7 Tile", "local mean / std (29x29) vs good"),
+                ("Round \u00b7 Bottle", "polar unwrap \u2192 subtract median template"),
+                ("Fixed pose \u00b7 Transistor", "phase-align \u2192 subtract golden template")]
+    for i, (t, b) in enumerate(branches):
+        y = 40 + i * 64
+        box(330, y, 340, 56, t, b, fill=BLUE, edge=BLUE, tc="white", size=13)
+        arrow(670, y + 28, 860, 195)
+    box(330, 380, 340, 56, "PatchCore \u00b7 DL reference", "WideResNet-50 \u2192 memory bank \u2192 nearest good",
+        fill="#f0f0f0", edge="#999999", size=12)
+    arrow(100, 195, 130, 195)
+    arrow(280, 195, 330, 195)
+    ax.plot([55, 55], [240, 408], color="#999999", lw=1.6)
+    arrow(55, 408, 330, 408, color="#999999")
+    arrow(670, 408, 860, 220, color="#999999")
+    box(860, 130, 140, 140, "Anomaly\nmap", "256x256 float\nhigh = anomalous", size=13)
+    box(1050, 60, 230, 210, "", "", size=12)
+    ax.text(1065, 80, "\u2460 Smooth", fontsize=12, fontweight="bold", va="top")
+    ax.text(1065, 102, "Gaussian \u03c3 = 4", fontsize=11, va="top")
+    ax.text(1065, 135, "\u2461 Max", fontsize=12, fontweight="bold", va="top")
+    ax.text(1065, 157, "\u2192 image score", fontsize=11, va="top")
+    ax.text(1065, 190, "\u2462 Threshold", fontsize=12, fontweight="bold", va="top")
+    ax.text(1065, 212, "picked on Val (max F1)", fontsize=11, va="top")
+    arrow(1000, 165, 1050, 165)
+    box(1400, 110, 200, 90, "Image\ndecision", "good / defect", size=13)
+    ax.text(1500, 218, "Image AUROC \u00b7 F1", ha="center", fontsize=10, color=GREY)
+    arrow(1280, 155, 1400, 155)
+    box(1400, 300, 200, 80, "Pixel map", "where it is", size=13)
+    ax.text(1500, 398, "Pixel AUROC", ha="center", fontsize=10, color=GREY)
+    arrow(930, 270, 1400, 340, color=BLUE)
+    ax.text(1120, 340, "raw map (no smoothing)", fontsize=10, color=BLUE, style="italic")
+    ax.text(10, 485, "Every branch, and PatchCore, gives the same 256x256 map, so scoring and threshold are shared by all methods.",
+            fontsize=11, color=GREY)
+    save(fig, "s07_pipeline")
+
+
+def s13_f1_misleads():
+    # Carpet S and Zipper S: the Val threshold flags every good Test image, so F1 looks fine
+    from run import LABELS
+    fig, axes = plt.subplots(1, 2, figsize=(8.4, 2.0))
+    for ax, c in zip(axes, ["carpet", "zipper"]):
+        m = metrics("specific", c)
+        cm = np.array(m["confusion_matrix"])
+        ax.imshow(np.zeros_like(cm, float), cmap="Greys", vmin=0, vmax=1, aspect="auto")
+        for (i, j), n in np.ndenumerate(cm):
+            red = (i, j) in ((0, 0), (0, 1))
+            ax.text(j, i, n, ha="center", va="center", fontsize=15, fontweight="bold", color="#d62728" if red else "black")
+        ax.set(xticks=[0, 1], yticks=[0, 1], xticklabels=["pred good", "pred defect"], yticklabels=["good", "defect"])
+        ax.tick_params(labelsize=8)
+        ax.set_title(f"{c.capitalize()} \u00b7 {LABELS['specific']} \u00b7 F1 {m['f1']:.2f}", fontsize=10)
+    fig.tight_layout()
+    save(fig, "s13_f1_misleads")
+
+
 def main():
-    for fn in (s03_samples, s05_noise, s05_augmentation, s06_preprocess, s09_fft, s12_tile, s13_templates, s14_confusion):
+    for fn in (s07_pipeline, s13_f1_misleads, s03_samples, s05_noise, s05_augmentation, s06_preprocess, s09_fft, s12_tile, s13_templates, s14_confusion):
         fn()
 
 
