@@ -13,26 +13,20 @@ import numpy as np
 from numpy.typing import NDArray
 from sklearn.metrics import confusion_matrix, precision_recall_curve, roc_auc_score
 
+from src.augmentation import COPY_FRACTION, SEED, brightness_copies as make_brightness_copies
 from src.data import load_split
 from src.methods.polar import PolarTemplate
 
 
-SEED = 42
-COPY_FRACTION = 0.25
 BRIGHTNESS_OFFSETS = (*range(-12, -3), *range(4, 13))
 IMAGE_SCORE_SIGMA = 2.0
 
 
-def brightness_copies(images: list[NDArray[np.uint8]]) -> list[NDArray[np.uint8]]:
+def brightness_copies(
+    images: list[NDArray[np.uint8]], *, offsets: tuple[int, ...] = BRIGHTNESS_OFFSETS
+) -> list[NDArray[np.uint8]]:
     """Sample normal Train images without replacement and shift all RGB channels equally."""
-    rng = np.random.default_rng(SEED)
-    count = int(len(images) * COPY_FRACTION)
-    indices = rng.choice(len(images), size=count, replace=False)
-    offsets = rng.choice(BRIGHTNESS_OFFSETS, size=count)
-    return [
-        np.clip(images[index].astype(np.int16) + offset, 0, 255).astype(np.uint8)
-        for index, offset in zip(indices, offsets, strict=True)
-    ]
+    return make_brightness_copies(images, offsets=offsets)
 
 
 def evaluate(

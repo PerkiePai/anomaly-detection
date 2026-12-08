@@ -1,7 +1,7 @@
 """Run the experiment: python run.py
 
-It asks 2 things: classical only (Baseline, +1, +2) or classical + deep learning (adds +3 PatchCore),
-then which categories to run (space-separated numbers; Enter = all).
+It asks whether to run classical methods or to include +3 PatchCore, then which categories
+to run (space-separated numbers; Enter = all). Supported categories include +2.5 augmentation.
 For each chosen category and step (project-plan.md Section 4):
     fit on good Train images -> score Val and Test -> evaluate -> save.
 Each category has its own progress bar, then its results are printed together.
@@ -13,11 +13,13 @@ A method whose file is still empty shows as "skipped".
 import importlib
 import json
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 from tqdm import tqdm
 
+from src.augmentation import contrast_copies, gamma_copies, gaussian_blur_copies, noise_blur_copies, rotation_copies
 from src.data import load_split
 from src.evaluate import evaluate
 
@@ -33,19 +35,42 @@ SPECIFIC = {
     "bottle": ("polar", "PolarTemplate"), "transistor": ("template", "GoldenTemplate"),
 }
 
-# The 4 experiment steps. Each gives (module, class, constructor arguments) for a category.
+SPECIFIC_OPTIONS = {
+    "wood": {"category": "wood"},
+    "leather": {"category": "leather"},
+    "transistor": {"augment_brightness": False},
+}
+AUGMENTATION_OPTIONS = {"transistor": {"augment_brightness_and_blur": True}}
+TRAIN_AUGMENTATIONS = {
+    "grid": partial(rotation_copies, degrees=1),
+    "bottle": partial(gaussian_blur_copies, sigma_range=(0.5, 0.8)),
+    "carpet": partial(contrast_copies, factors=(0.90, 0.925, 0.95, 1.05, 1.075, 1.10)),
+    "leather": partial(
+        noise_blur_copies, noise_sigma_range=(2, 4), blur_sigma_range=(0.45, 0.65), copies_per_blur_mode=5
+    ),
+    "tile": partial(gamma_copies, factors=(0.90, 0.95, 1.05, 1.10)),
+}
+AUGMENTED_CATEGORIES = AUGMENTATION_OPTIONS.keys() | TRAIN_AUGMENTATIONS.keys()
+
+# Each step gives (module, class, constructor arguments) for a category.
 STEPS = {
     "baseline":   lambda c: ("baseline", "MeanDiff", {}),
     "preprocess": lambda c: ("baseline", "MeanDiff", {"preprocess": True}),
-    "specific":   lambda c: (*SPECIFIC[c], {"category": c} if c in ("wood", "leather") else {}),
+    "specific":   lambda c: (*SPECIFIC[c], SPECIFIC_OPTIONS.get(c, {})),
+    "augmentation": lambda c: (*SPECIFIC[c], AUGMENTATION_OPTIONS.get(c, SPECIFIC_OPTIONS.get(c, {}))),
     "patchcore":  lambda c: ("patchcore", "PatchCore", {}),
 }
 
-LABELS = {"baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific", "patchcore": "+3 patchcore"}
+LABELS = {
+    "baseline": "Baseline", "preprocess": "+1 preprocess", "specific": "+2 specific",
+    "augmentation": "+2.5 augmentation", "patchcore": "+3 patchcore",
+}
 
 
 def build(step, category):
-    """The method for one step and category, or None if its file has no such class yet."""
+    """Build the method for a step and category when available."""
+    if step == "augmentation" and category not in AUGMENTED_CATEGORIES:
+        return None
     module, name, kwargs = STEPS[step](category)
     cls = getattr(importlib.import_module(f"src.methods.{module}"), name, None)
     return cls(**kwargs) if cls else None
@@ -72,21 +97,19 @@ def run_one(step, category, data):
         return None
     train, val, test = data
     t0 = time.perf_counter()
+    if step == "augmentation" and category in TRAIN_AUGMENTATIONS:
+        train = train + TRAIN_AUGMENTATIONS[category](train)
     method.fit(train)
     t1 = time.perf_counter()
     val_maps, val_labels, _ = score_split(method, val)
     test_maps, test_labels, test_masks = score_split(method, test)
-<<<<<<< HEAD
+    t2 = time.perf_counter()
     result = evaluate(
         val_maps, val_labels, test_maps, test_labels, test_masks,
         **getattr(method, "evaluation_options", {}),
     )
-=======
-    t2 = time.perf_counter()
-    result = evaluate(val_maps, val_labels, test_maps, test_labels, test_masks)
     result["fit_seconds"] = round(t1 - t0, 2)
     result["ms_per_image"] = round((t2 - t1) / (len(val) + len(test)) * 1000, 1)  # inference, Val + Test
->>>>>>> 5f1a29c (Feat: plot.py)
 
     out = RESULTS / step / category
     out.mkdir(parents=True, exist_ok=True)
@@ -101,13 +124,13 @@ def run_one(step, category, data):
 
 def format_line(step, result):
     if result is None:
-        return f"  {LABELS[step]:<14}skipped (method not written yet)"
-    return (f"  {LABELS[step]:<14}img AUROC {result['image_auroc']:.3f}   "
+        return f"  {LABELS[step]:<20}skipped (method not written yet)"
+    return (f"  {LABELS[step]:<20}img AUROC {result['image_auroc']:.3f}   "
             f"pix AUROC {result['pixel_auroc']:.3f}   F1 {result['f1']:.2f}   {result['ms_per_image']:.1f} ms/img")
 
 
 def ask_mode():
-    print("Method [default = 1]\n  1  classical (Baseline, +1, +2)\n  2  classical + deep learning (adds +3 PatchCore)")
+    print("Method [default = 1]\n  1  classical (includes +2.5 where available)\n  2  classical + deep learning (adds +3 PatchCore)")
     while True:
         text = _input("input: ") or "1"
         if text in ("1", "2"):
@@ -145,9 +168,10 @@ def main():
         print(f"Preparing {category}...")
         data = load_category(category)
         lines = [category.upper() + f" {i}"]
-        with tqdm(total=len(steps), bar_format="{desc} {percentage:3.0f}%|{bar:20}| {n_fmt}/{total_fmt}") as bar:
-            for step in steps:
-                bar.set_description(f"{category:<10} {step:<10}")
+        category_steps = [step for step in steps if step != "augmentation" or category in AUGMENTED_CATEGORIES]
+        with tqdm(total=len(category_steps), bar_format="{desc} {percentage:3.0f}%|{bar:20}| {n_fmt}/{total_fmt}") as bar:
+            for step in category_steps:
+                bar.set_description(f"{category:<10} {step:<12}")
                 lines.append(format_line(step, run_one(step, category, data)))
                 bar.update()
             bar.set_description(f"{category:<10} {'':<10}")

@@ -1,12 +1,18 @@
 """Detect Transistor defects with a phase-aligned median RGB template."""
 
 from collections.abc import Iterable
+from itertools import chain
 
 import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from src.augmentation import brightness_blur_copies, brightness_copies
 from src.preprocess import to_gray_float
+
+
+BRIGHTNESS_OFFSETS = (*range(-8, -3), *range(4, 9))
+BLUR_SIGMA_RANGE = (0.5, 0.8)
 
 
 def _alignment_signal(
@@ -47,6 +53,8 @@ class GoldenTemplate:
         max_scoring_shift: float | None = 2.0,
         variation_floor: float | None = 0.01,
         residual_sigma: float = 4.0,
+        augment_brightness: bool = True,
+        augment_brightness_and_blur: bool = False,
     ) -> None:
         if max_scoring_shift is not None and not 0 <= max_scoring_shift < np.inf:
             raise ValueError("max_scoring_shift must be non-negative and finite or None")
@@ -57,12 +65,21 @@ class GoldenTemplate:
         self.max_scoring_shift = max_scoring_shift
         self.variation_floor = variation_floor
         self.residual_sigma = residual_sigma
+        self.augment_brightness = augment_brightness
+        self.augment_brightness_and_blur = augment_brightness_and_blur
         self._template: NDArray[np.float32] | None = None
         self._reference: NDArray[np.float32] | None = None
         self._window: NDArray[np.float32] | None = None
         self._normal_variation: NDArray[np.float32] | None = None
 
     def fit(self, good_imgs: Iterable[NDArray[np.uint8]]) -> None:
+        if self.augment_brightness or self.augment_brightness_and_blur:
+            originals = list(good_imgs)
+            if self.augment_brightness_and_blur:
+                copies = brightness_blur_copies(originals, offsets=BRIGHTNESS_OFFSETS, sigma_range=BLUR_SIGMA_RANGE)
+            else:
+                copies = brightness_copies(originals, offsets=BRIGHTNESS_OFFSETS)
+            good_imgs = chain(originals, copies)
         images = iter(good_imgs)
         first = next(images, None)
         if first is None:
