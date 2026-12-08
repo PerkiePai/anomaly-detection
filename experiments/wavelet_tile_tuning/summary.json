@@ -1,0 +1,756 @@
+{
+  "selection": {
+    "protocol": {
+      "selection_metric": "max mean(Image AUROC, Pixel AUROC) on full Validation",
+      "tie_breakers": [
+        "Pixel AUROC",
+        "Image AUROC",
+        "Val F1",
+        "incumbent/earlier configuration"
+      ],
+      "refinement_policy": "refine top 2 distinct stage-1 configurations per category; no Test feedback",
+      "image_score": "max Gaussian(raw_map, sigma=4)",
+      "pixel_score": "raw float32 maps, pooled across all full-resolution validation pixels",
+      "threshold": "maximum F1 on Validation; fixed for Test",
+      "validation_f1_note": "In-sample tuning estimate, optimistic; not held-out performance",
+      "manifest_sha256": "a52f708af01f4235d3abaa7c20b2b197c711e54e21450e30b4b60148f94025d4",
+      "source_sha256": {
+        "src/methods/wavelet.py": "af3a901d7e65a8bcbef2b59fb5d34775f1e702ae66631a9fdc626ab177feefad",
+        "src/methods/tile.py": "e008197e674261dd08d4e9c2593aa2b2d79dbc894ac408ee4073c935f3343891",
+        "src/preprocess.py": "2ba7eb062baa078a423cbd124161a33bfeb71cd1357ed4b1121a05f1095f6357",
+        "src/evaluate.py": "2b09f8426894624f948407e1acd994ef42b7c9d74b49af5aab5030a7e527140f",
+        "src/data.py": "ac2b9bd007543b73c51fbb68c2e73ae7ebec88e1b7c937533a456faa2287019d"
+      },
+      "versions": {
+        "python": "3.12.14",
+        "numpy": "2.3.5",
+        "opencv": "5.1.0",
+        "pywavelets": "1.8.0",
+        "sklearn": "1.9.1"
+      }
+    },
+    "categories": {
+      "wood": {
+        "winner": {
+          "id": "1acf4eb8d2e5b76b",
+          "category": "wood",
+          "origin": "refine_scale_weights",
+          "params": {
+            "wavelet": "sym4",
+            "level": 5,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": [
+              0.5,
+              0.625,
+              0.75,
+              0.875,
+              1.0
+            ]
+          },
+          "status": "ok",
+          "image_auroc": 1.0,
+          "pixel_auroc": 0.7097139508147039,
+          "balanced_auroc": 0.854856975407352,
+          "val_f1": 1.0,
+          "val_threshold": 0.023692691698670387,
+          "confusion_matrix": [
+            [
+              10,
+              0
+            ],
+            [
+              0,
+              29
+            ]
+          ],
+          "fit_seconds": 1.6086213999660686,
+          "score_ms": 9.739692307984791,
+          "grain_bands": [
+            "v",
+            "v",
+            "v",
+            "v",
+            "v"
+          ]
+        },
+        "incumbent": {
+          "id": "06ce8bd19fd8f190",
+          "category": "wood",
+          "origin": "incumbent_control",
+          "params": {
+            "wavelet": "haar",
+            "level": 4,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": null
+          },
+          "status": "ok",
+          "image_auroc": 0.9689655172413794,
+          "pixel_auroc": 0.7058981149585759,
+          "balanced_auroc": 0.8374318160999776,
+          "val_f1": 0.9666666666666667,
+          "val_threshold": 0.03157418221235275,
+          "confusion_matrix": [
+            [
+              8,
+              2
+            ],
+            [
+              0,
+              29
+            ]
+          ],
+          "fit_seconds": 1.2353132999851368,
+          "score_ms": 6.779282052332583,
+          "grain_bands": [
+            "v",
+            "v",
+            "v",
+            "v"
+          ]
+        },
+        "best_image_auroc": {
+          "id": "1acf4eb8d2e5b76b",
+          "category": "wood",
+          "origin": "refine_scale_weights",
+          "params": {
+            "wavelet": "sym4",
+            "level": 5,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": [
+              0.5,
+              0.625,
+              0.75,
+              0.875,
+              1.0
+            ]
+          },
+          "status": "ok",
+          "image_auroc": 1.0,
+          "pixel_auroc": 0.7097139508147039,
+          "balanced_auroc": 0.854856975407352,
+          "val_f1": 1.0,
+          "val_threshold": 0.023692691698670387,
+          "confusion_matrix": [
+            [
+              10,
+              0
+            ],
+            [
+              0,
+              29
+            ]
+          ],
+          "fit_seconds": 1.6086213999660686,
+          "score_ms": 9.739692307984791,
+          "grain_bands": [
+            "v",
+            "v",
+            "v",
+            "v",
+            "v"
+          ]
+        },
+        "best_pixel_auroc": {
+          "id": "9f3ebd6e59506758",
+          "category": "wood",
+          "origin": "new_deeper_decomposition",
+          "params": {
+            "wavelet": "haar",
+            "level": 6,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": null
+          },
+          "status": "ok",
+          "image_auroc": 0.8172413793103448,
+          "pixel_auroc": 0.7417387598263663,
+          "balanced_auroc": 0.7794900695683555,
+          "val_f1": 0.9206349206349206,
+          "val_threshold": 0.03503711521625519,
+          "confusion_matrix": [
+            [
+              5,
+              5
+            ],
+            [
+              0,
+              29
+            ]
+          ],
+          "fit_seconds": 1.506343699991703,
+          "score_ms": 7.819835898072387,
+          "grain_bands": [
+            "v",
+            "v",
+            "v",
+            "v",
+            "v",
+            "v"
+          ]
+        },
+        "valid_configurations": 51,
+        "invalid_configurations": 0,
+        "train_images": 247,
+        "val_images": 39,
+        "val_good": 10
+      },
+      "leather": {
+        "winner": {
+          "id": "11071bc91585539a",
+          "category": "leather",
+          "origin": "refine_scale_weights",
+          "params": {
+            "wavelet": "haar",
+            "level": 4,
+            "energy_window": 3,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": [
+              1.0,
+              0.8333333333333334,
+              0.6666666666666667,
+              0.5
+            ]
+          },
+          "status": "ok",
+          "image_auroc": 0.9565217391304348,
+          "pixel_auroc": 0.9873250163970813,
+          "balanced_auroc": 0.971923377763758,
+          "val_f1": 0.9387755102040817,
+          "val_threshold": 4.579260349273682,
+          "confusion_matrix": [
+            [
+              10,
+              6
+            ],
+            [
+              0,
+              46
+            ]
+          ],
+          "fit_seconds": 1.1880793999880552,
+          "score_ms": 9.124761290525296,
+          "grain_bands": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "incumbent": {
+          "id": "1f0dd25e44de0942",
+          "category": "leather",
+          "origin": "incumbent_control",
+          "params": {
+            "wavelet": "haar",
+            "level": 2,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": null
+          },
+          "status": "ok",
+          "image_auroc": 0.7472826086956522,
+          "pixel_auroc": 0.7946749659629218,
+          "balanced_auroc": 0.770978787329287,
+          "val_f1": 0.8686868686868687,
+          "val_threshold": 4.379708290100098,
+          "confusion_matrix": [
+            [
+              6,
+              10
+            ],
+            [
+              3,
+              43
+            ]
+          ],
+          "fit_seconds": 1.145091800019145,
+          "score_ms": 8.793395160952763,
+          "grain_bands": [
+            null,
+            null
+          ]
+        },
+        "best_image_auroc": {
+          "id": "ca50b2372f360f24",
+          "category": "leather",
+          "origin": "refine_energy_window",
+          "params": {
+            "wavelet": "haar",
+            "level": 4,
+            "energy_window": 1,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": null
+          },
+          "status": "ok",
+          "image_auroc": 0.9619565217391305,
+          "pixel_auroc": 0.9803300694868184,
+          "balanced_auroc": 0.9711432956129744,
+          "val_f1": 0.945054945054945,
+          "val_threshold": 4.143316745758057,
+          "confusion_matrix": [
+            [
+              14,
+              2
+            ],
+            [
+              3,
+              43
+            ]
+          ],
+          "fit_seconds": 1.3278695000335574,
+          "score_ms": 9.941017741502653,
+          "grain_bands": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "best_pixel_auroc": {
+          "id": "11071bc91585539a",
+          "category": "leather",
+          "origin": "refine_scale_weights",
+          "params": {
+            "wavelet": "haar",
+            "level": 4,
+            "energy_window": 3,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": [
+              1.0,
+              0.8333333333333334,
+              0.6666666666666667,
+              0.5
+            ]
+          },
+          "status": "ok",
+          "image_auroc": 0.9565217391304348,
+          "pixel_auroc": 0.9873250163970813,
+          "balanced_auroc": 0.971923377763758,
+          "val_f1": 0.9387755102040817,
+          "val_threshold": 4.579260349273682,
+          "confusion_matrix": [
+            [
+              10,
+              6
+            ],
+            [
+              0,
+              46
+            ]
+          ],
+          "fit_seconds": 1.1880793999880552,
+          "score_ms": 9.124761290525296,
+          "grain_bands": [
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "valid_configurations": 57,
+        "invalid_configurations": 0,
+        "train_images": 245,
+        "val_images": 62,
+        "val_good": 16
+      },
+      "tile": {
+        "winner": {
+          "id": "85e644cedb5a7555",
+          "category": "tile",
+          "origin": "refine_window",
+          "params": {
+            "sigma": 25,
+            "flatten": false,
+            "local_window": 29,
+            "eps": 0.001,
+            "variant": "baseline",
+            "local_windows": null
+          },
+          "status": "ok",
+          "image_auroc": 0.8809182209469153,
+          "pixel_auroc": 0.8125236744273558,
+          "balanced_auroc": 0.8467209476871356,
+          "val_f1": 0.896551724137931,
+          "val_threshold": 2.220534086227417,
+          "confusion_matrix": [
+            [
+              10,
+              7
+            ],
+            [
+              2,
+              39
+            ]
+          ],
+          "fit_seconds": 0.8363333999877796,
+          "score_ms": 5.554050000400507,
+          "grain_bands": null
+        },
+        "incumbent": {
+          "id": "870adb52da935901",
+          "category": "tile",
+          "origin": "incumbent_control",
+          "params": {
+            "sigma": 25,
+            "flatten": true,
+            "local_window": 15,
+            "eps": 0.001,
+            "variant": "baseline",
+            "local_windows": null
+          },
+          "status": "ok",
+          "image_auroc": 0.7647058823529411,
+          "pixel_auroc": 0.7106885970905503,
+          "balanced_auroc": 0.7376972397217457,
+          "val_f1": 0.8541666666666666,
+          "val_threshold": 2.095749855041504,
+          "confusion_matrix": [
+            [
+              3,
+              14
+            ],
+            [
+              0,
+              41
+            ]
+          ],
+          "fit_seconds": 1.862637199985329,
+          "score_ms": 8.871679310686886,
+          "grain_bands": null
+        },
+        "best_image_auroc": {
+          "id": "85e644cedb5a7555",
+          "category": "tile",
+          "origin": "refine_window",
+          "params": {
+            "sigma": 25,
+            "flatten": false,
+            "local_window": 29,
+            "eps": 0.001,
+            "variant": "baseline",
+            "local_windows": null
+          },
+          "status": "ok",
+          "image_auroc": 0.8809182209469153,
+          "pixel_auroc": 0.8125236744273558,
+          "balanced_auroc": 0.8467209476871356,
+          "val_f1": 0.896551724137931,
+          "val_threshold": 2.220534086227417,
+          "confusion_matrix": [
+            [
+              10,
+              7
+            ],
+            [
+              2,
+              39
+            ]
+          ],
+          "fit_seconds": 0.8363333999877796,
+          "score_ms": 5.554050000400507,
+          "grain_bands": null
+        },
+        "best_pixel_auroc": {
+          "id": "a952ebc935ef50f1",
+          "category": "tile",
+          "origin": "refine_window",
+          "params": {
+            "sigma": 25,
+            "flatten": false,
+            "local_window": 29,
+            "eps": 0.001,
+            "variant": "robust",
+            "local_windows": null
+          },
+          "status": "ok",
+          "image_auroc": 0.8694404591104734,
+          "pixel_auroc": 0.8154494197223725,
+          "balanced_auroc": 0.842444939416423,
+          "val_f1": 0.8717948717948718,
+          "val_threshold": 2.6918225288391113,
+          "confusion_matrix": [
+            [
+              14,
+              3
+            ],
+            [
+              7,
+              34
+            ]
+          ],
+          "fit_seconds": 0.9058147000032477,
+          "score_ms": 5.658558620027556,
+          "grain_bands": null
+        },
+        "valid_configurations": 60,
+        "invalid_configurations": 0,
+        "train_images": 230,
+        "val_images": 58,
+        "val_good": 17
+      }
+    },
+    "test_used_for_selection": false
+  },
+  "test": {
+    "selection_sha256": "f18c8a626a64c76cabf3b7fb6a64b373c6b196869d101ba31d095ad54cb025b0",
+    "test_used_for_selection": false,
+    "categories": {
+      "wood": {
+        "incumbent": {
+          "params": {
+            "wavelet": "haar",
+            "level": 4,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": null
+          },
+          "test_images": 40,
+          "score_ms": 2.3953049996634945,
+          "image_auroc": 0.960573476702509,
+          "pixel_auroc": 0.7345688571064696,
+          "f1": 0.9,
+          "threshold": 0.03157418221235275,
+          "confusion_matrix": [
+            [
+              7,
+              2
+            ],
+            [
+              4,
+              27
+            ]
+          ]
+        },
+        "winner": {
+          "params": {
+            "wavelet": "sym4",
+            "level": 5,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": [
+              0.5,
+              0.625,
+              0.75,
+              0.875,
+              1.0
+            ]
+          },
+          "test_images": 40,
+          "score_ms": 4.13425750011811,
+          "image_auroc": 0.985663082437276,
+          "pixel_auroc": 0.740087087187179,
+          "f1": 0.9508196721311475,
+          "threshold": 0.023692691698670387,
+          "confusion_matrix": [
+            [
+              8,
+              1
+            ],
+            [
+              2,
+              29
+            ]
+          ]
+        }
+      },
+      "leather": {
+        "incumbent": {
+          "params": {
+            "wavelet": "haar",
+            "level": 2,
+            "energy_window": 5,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": null
+          },
+          "test_images": 62,
+          "score_ms": 4.3173854834505265,
+          "image_auroc": 0.8002717391304347,
+          "pixel_auroc": 0.8238694526036285,
+          "f1": 0.84,
+          "threshold": 4.379708290100098,
+          "confusion_matrix": [
+            [
+              4,
+              12
+            ],
+            [
+              4,
+              42
+            ]
+          ]
+        },
+        "winner": {
+          "params": {
+            "wavelet": "haar",
+            "level": 4,
+            "energy_window": 3,
+            "dominance_ratio": 2.0,
+            "eps": 1e-06,
+            "variant": "baseline",
+            "grain_consistency": 0.75,
+            "grain_weight": 0.05,
+            "grain_z": 3.0,
+            "robust_floor": 0.1,
+            "padding": 0,
+            "scale_weights": [
+              1.0,
+              0.8333333333333334,
+              0.6666666666666667,
+              0.5
+            ]
+          },
+          "test_images": 62,
+          "score_ms": 5.795346773905499,
+          "image_auroc": 0.9823369565217391,
+          "pixel_auroc": 0.987924426578022,
+          "f1": 0.9574468085106383,
+          "threshold": 4.579260349273682,
+          "confusion_matrix": [
+            [
+              13,
+              3
+            ],
+            [
+              1,
+              45
+            ]
+          ]
+        }
+      },
+      "tile": {
+        "incumbent": {
+          "params": {
+            "sigma": 25,
+            "flatten": true,
+            "local_window": 15,
+            "eps": 0.001,
+            "variant": "baseline",
+            "local_windows": null
+          },
+          "test_images": 59,
+          "score_ms": 14.990950847770703,
+          "image_auroc": 0.7994186046511628,
+          "pixel_auroc": 0.711695915940216,
+          "f1": 0.8210526315789474,
+          "threshold": 2.095749855041504,
+          "confusion_matrix": [
+            [
+              3,
+              13
+            ],
+            [
+              4,
+              39
+            ]
+          ]
+        },
+        "winner": {
+          "params": {
+            "sigma": 25,
+            "flatten": false,
+            "local_window": 29,
+            "eps": 0.001,
+            "variant": "baseline",
+            "local_windows": null
+          },
+          "test_images": 59,
+          "score_ms": 8.572396610161068,
+          "image_auroc": 0.8168604651162791,
+          "pixel_auroc": 0.7708930195001433,
+          "f1": 0.8695652173913043,
+          "threshold": 2.220534086227417,
+          "confusion_matrix": [
+            [
+              7,
+              9
+            ],
+            [
+              3,
+              40
+            ]
+          ]
+        }
+      }
+    }
+  }
+}
