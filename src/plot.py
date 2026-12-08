@@ -53,7 +53,7 @@ def save(fig, name):
     OUT.mkdir(parents=True, exist_ok=True)
     if fig.get_layout_engine() is None:
         fig.tight_layout()
-    fig.savefig(OUT / f"{name}.png", dpi=150)
+    fig.savefig(OUT / f"{name}.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
     print("saved", OUT / f"{name}.png")
 
@@ -91,7 +91,7 @@ def gap_to_patchcore():
     ax.bar(cats, gaps, color=[COLORS[s] for s in steps])
     ax.axhline(0.05, ls="--", color="k")
     ax.text(len(cats) - 0.5, 0.065, "H2 target: gap <= 0.05", ha="right")
-    ax.legend(handles=[Patch(color=COLORS[s], label=LABELS[s]) for s in CLASSICAL], title="Best classical step", loc="upper right", fontsize=8)
+    ax.legend(handles=[Patch(color=COLORS[s], label=LABELS[s]) for s in CLASSICAL], title="Best classical row", loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=8)
     ax.set(ylabel="PatchCore - best classical (image AUROC)", title="Gap to PatchCore")
     save(fig, "gap_to_patchcore")
 
@@ -120,7 +120,7 @@ def runtime():
             ax.bar(np.arange(len(CATEGORIES)) + (j - 3) * 0.11, vals, 0.11, color=COLORS[s], label=LABELS[s])
         ax.set(title=title, yscale="log", xticks=range(len(CATEGORIES)))
         ax.set_xticklabels(CATEGORIES, rotation=30, ha="right")
-    axes[0].legend(fontsize=8)
+    axes[1].legend(fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1))
     fig.suptitle("Classical methods run on CPU, PatchCore on the GPU; one laptop, so read as rough")
     save(fig, "runtime")
 
@@ -144,7 +144,9 @@ def confusion_matrix():
 
 
 def examples():
-    # success: both detect and the classical peak lies inside the defect. failure: classical misses, PatchCore catches
+    # one row per category, 3 success + 3 failure.
+    # success: both flag the image and the classical peak lies inside the defect.
+    # failure: classical misses a defect; rows where PatchCore misses too come first (the template asks for both wrong)
     succ, fail = [], []
     for c in CATEGORIES:
         s = best_classical(c)
@@ -155,25 +157,31 @@ def examples():
         peak = [np.unravel_index(m.argmax(), m.shape) for m in cl["maps"]]
         hit = np.array([masks[i][p] > 0 for i, p in enumerate(peak)])
         pos, ratio = cl["labels"] == 1, cl["scores"] / cl["thr"]
-        ok, miss = np.flatnonzero(pos & cl["pred"] & pc["pred"] & hit), np.flatnonzero(pos & ~cl["pred"] & pc["pred"])
+        ok = np.flatnonzero(pos & cl["pred"] & pc["pred"] & hit)
+        both, only = np.flatnonzero(pos & ~cl["pred"] & ~pc["pred"]), np.flatnonzero(pos & ~cl["pred"] & pc["pred"])
         if len(ok):
-            succ.append((ratio[ok].max(), c, s, ok[ratio[ok].argmax()]))
-        if len(miss):
-            fail.append((ratio[miss].min(), c, s, miss[ratio[miss].argmin()]))
-    rows = [("SUCCESS", *r[1:]) for r in sorted(succ, reverse=True)[:3]] + [("FAILURE", *r[1:]) for r in sorted(fail)[:3]]
+            succ.append((-ratio[ok].max(), c, s, ok[ratio[ok].argmax()]))
+        if len(both):
+            fail.append((0, ratio[both].min(), c, s, both[ratio[both].argmin()]))
+        elif len(only):
+            fail.append((1, ratio[only].min(), c, s, only[ratio[only].argmin()]))
+    fail.sort()
+    rows = [("SUCCESS", *r[1:]) for r in sorted(succ)[:3]] + [("FAILURE" if r[0] == 0 else "FAILURE (P ok)", *r[2:]) for r in fail[:3]]
     if not rows:
         return
-    fig, axes = plt.subplots(len(rows), 4, figsize=(10, 2.6 * len(rows)), squeeze=False)
+    fig, axes = plt.subplots(len(rows), 4, figsize=(10, 2.7 * len(rows)), squeeze=False)
     for r, (kind, c, s, i) in enumerate(rows):
         img, _, mask = list(load_split(c, "test"))[i]
         cl, pc = load(s, c), load("patchcore", c)
-        panels = [("image", img, None), ("ground truth", mask, "gray"), (f"{LABELS[s]} map", cl["maps"][i], "inferno"), ("PatchCore map", pc["maps"][i], "inferno")]
-        for k, (title, data, cmap) in enumerate(panels):
+        say = lambda d: "flagged defect" if d["pred"][i] else "called good"
+        panels = [("image", img, None, ""), ("ground truth", mask, "gray", ""),
+                  (f"{LABELS[s]} map", cl["maps"][i], "inferno", say(cl)), ("P map", pc["maps"][i], "inferno", say(pc))]
+        for k, (title, data, cmap, note) in enumerate(panels):
             axes[r, k].imshow(data, cmap=cmap)
-            axes[r, k].set(xticks=[], yticks=[])
+            axes[r, k].set(xticks=[], yticks=[], xlabel=note)
             if r == 0:
                 axes[r, k].set_title(title)
-        axes[r, 0].set_ylabel(f"{kind}\n{c}", fontsize=11)
+        axes[r, 0].set_ylabel(f"{kind}\n{c}", fontsize=10)
     save(fig, "examples")
 
 

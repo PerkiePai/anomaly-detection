@@ -1,11 +1,12 @@
 # Noise study (H4): fit on clean Train, score Val/Test clean vs noisy vs noisy+denoised.
-# Run: uv run python -m src.noise_study   (Tier 1 categories; PatchCore fits make it take a few minutes)
+# Run: uv run python -m src.noise_study   (Tier 1; the first run fits PatchCore, later runs reuse its saved memory bank)
 # Saves results/noise/<category>.json and results/figures/noise_study.png
 import json
 from pathlib import Path
 
 import matplotlib
 import numpy as np
+import torch
 from tqdm import tqdm
 
 matplotlib.use("Agg")
@@ -18,15 +19,28 @@ from src.preprocess import add_noise, denoise
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 TIER1 = CATEGORIES[:4]
 METHODS = ["baseline", "baseline_prep", "specific", "specific_prep", "patchcore"]
-CONDITIONS = {
-    "clean": lambda img: img,
-    "noisy": lambda img: add_noise(img),
-    "denoised": lambda img: denoise(add_noise(img)),
-}
+CONDITIONS = ["clean", "noisy", "denoised"]
 
 
-def maps_for(method, samples, prep):
-    return np.array([method.score(prep(img)) for img, _, _ in samples], np.float32)
+def inputs(samples, first_seed):
+    """The 3 versions of every image. Noise differs per image (seed = position) and is shared by all methods."""
+    clean = [img for img, _, _ in samples]
+    noisy = [add_noise(img, seed=first_seed + i) for i, img in enumerate(clean)]
+    return {"clean": clean, "noisy": noisy, "denoised": [denoise(img) for img in noisy]}
+
+
+def fit_method(step, category, train):
+    """Fit on clean Train. PatchCore's memory bank takes ~1 min, so it is cached after the first run."""
+    method = build(step, category)
+    bank = RESULTS / "noise" / f"bank_{category}.pt"
+    if step == "patchcore" and bank.exists():
+        method.model.memory_bank = torch.load(bank).to(method.device)
+        method.model.eval()
+        return method
+    method.fit(train)
+    if step == "patchcore":
+        torch.save(method.model.memory_bank.cpu(), bank)
+    return method
 
 
 def study(category):
@@ -34,14 +48,15 @@ def study(category):
     val_y = np.array([label for _, label, _ in val])
     test_y = np.array([label for _, label, _ in test])
     masks = np.array([mask for _, _, mask in test])
+    val_in, test_in = inputs(val, 0), inputs(test, len(val))
     out = {}
     for step in METHODS:
-        method = build(step, category)
-        method.fit(train)  # always fit on clean images
-        opts = getattr(method, "evaluation_options", {})
+        method = fit_method(step, category, train)
         out[step] = {}
-        for name, prep in CONDITIONS.items():
-            r = evaluate(maps_for(method, val, prep), val_y, maps_for(method, test, prep), test_y, masks, **opts)
+        for name in CONDITIONS:
+            val_maps = np.array([method.score(img) for img in val_in[name]], np.float32)
+            test_maps = np.array([method.score(img) for img in test_in[name]], np.float32)
+            r = evaluate(val_maps, val_y, test_maps, test_y, masks)
             out[step][name] = {"image_auroc": r["image_auroc"], "pixel_auroc": r["pixel_auroc"]}
     return out
 
